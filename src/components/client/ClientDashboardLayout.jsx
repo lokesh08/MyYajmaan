@@ -39,7 +39,7 @@ function LayoutBody({ children }) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />
             </svg>
           </button>
-          <p className="font-serif text-lg font-semibold text-maroon">{t("My Account")}</p>
+          <p className="font-serif text-lg font-semibold text-maroon">{t("Yajmaan Account")}</p>
         </div>
 
         <main className="space-y-4 p-4 sm:p-6">{children}</main>

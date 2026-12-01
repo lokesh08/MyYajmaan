@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { withAbortGet } from '../api';
 import { bookingFallbackImage } from '../constants/visualAssets';
-import { clearBookingDraft } from '../utils/bookingFlowStorage';
+import { clearBookingDraft, startBookingDraft } from '../utils/bookingFlowStorage';
+import { BOOKING_START_PATH } from '../utils/bookingSteps';
+import PujaCardActions from '../components/PujaCardActions';
 import Loader from '../components/common/Loader';
 import SwipeRow from '../components/common/SwipeRow';
 import Seo from '../components/Seo';
@@ -93,6 +95,19 @@ export default function BookingPage() {
   function openDetails(puja) {
     clearBookingDraft();
     navigate(`/book/${puja.id}`);
+  }
+
+  // Straight into the wizard, same as the home page "Book" buttons:
+  // standard (Basic) arrangement; the tier upsell lives on the details page.
+  function bookNow(puja) {
+    const bookingPuja = {
+      id: puja.id,
+      title: puja.title,
+      image: puja.thumbnail_url || puja.image_url || bookingFallbackImage,
+      pujaType: puja.puja_type || 'normal',
+    };
+    startBookingDraft(bookingPuja);
+    navigate(BOOKING_START_PATH, { state: { puja: bookingPuja } });
   }
 
   // The full (unfiltered) catalogue as an ItemList, so search engines can
@@ -240,7 +255,7 @@ export default function BookingPage() {
                 </h2>
                 <SwipeRow label={`${groupName} pujas`}>
                   {groupPujas.map((puja) => (
-                    <PujaCatalogCard key={puja.id} puja={puja} onOpen={openDetails} />
+                    <PujaCatalogCard key={puja.id} puja={puja} onOpen={openDetails} onBook={bookNow} />
                   ))}
                 </SwipeRow>
               </div>
@@ -249,7 +264,7 @@ export default function BookingPage() {
 
           <div className="hidden gap-5 sm:grid sm:grid-cols-2 xl:grid-cols-3">
             {filteredPujas.map((puja) => (
-              <PujaCatalogCard key={puja.id} puja={puja} onOpen={openDetails} />
+              <PujaCatalogCard key={puja.id} puja={puja} onOpen={openDetails} onBook={bookNow} />
             ))}
           </div>
         </>
@@ -275,7 +290,7 @@ function groupByCategory(list) {
   return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
-function PujaCatalogCard({ puja, onOpen }) {
+function PujaCatalogCard({ puja, onOpen, onBook }) {
   return (
     <div className="h-full overflow-hidden rounded-[1.3rem] border border-amber-100 bg-white shadow-card-sm">
       <div className="relative h-52 overflow-hidden bg-amber-100">
@@ -302,14 +317,9 @@ function PujaCatalogCard({ puja, onOpen }) {
             <p className="text-xs font-semibold uppercase tracking-wide text-saffron">{puja.category}</p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => onOpen(puja)}
-          aria-label={t("View details for {title}", { title: puja.title })}
-          className="mt-4 min-h-[44px] w-full rounded-full bg-maroon px-4 py-2.5 text-sm font-semibold text-white"
-        >
-          {t("View details")}
-        </button>
+        <div className="mt-4">
+          <PujaCardActions puja={puja} onView={onOpen} onBook={onBook} />
+        </div>
       </div>
     </div>
   );

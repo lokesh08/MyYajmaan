@@ -31,7 +31,7 @@ export default function ClientSidebar({ open = false, onClose, onLogout }) {
               <img src={optimizedImage("/images/logo-mark.png")} alt={t("MyYajmaan")} className="h-full w-full object-cover" />
             </div>
             <div>
-              <p className="font-serif text-lg font-semibold text-maroon">{t("My Account")}</p>
+              <p className="font-serif text-lg font-semibold text-maroon">{t("Yajmaan Account")}</p>
             </div>
           </div>
 

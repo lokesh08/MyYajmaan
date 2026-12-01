@@ -35,12 +35,13 @@ function storeCity(city) {
   }
 }
 
-function Tile({ icon, label, value, sub, highlight = false }) {
+function Tile({ icon, label, value, sub, tag, highlight = false }) {
   return (
     <div className={`flex flex-col items-center justify-center rounded-2xl border px-2 py-3 text-center shadow-sm ${highlight ? "border-amber-300 bg-gradient-to-b from-amber-50 to-white" : "border-amber-100 bg-white"}`}>
       <span aria-hidden="true" className="text-2xl leading-none">{icon}</span>
       <span className="mt-1.5 text-xs font-semibold text-saffron">{label}</span>
       <span className="mt-0.5 font-serif text-base font-semibold leading-tight text-maroon sm:text-lg">{value}</span>
+      {tag && <span className="mt-1.5 rounded-full bg-maroon px-3 py-0.5 text-xs font-bold text-white shadow-sm">{tag}</span>}
       {sub && <span className="mt-0.5 text-[11px] leading-tight text-slate-500">{sub}</span>}
     </div>
   );
@@ -132,6 +133,15 @@ export default function PanchangCard() {
     ? pickChoghadiya([...(data.choghadiya?.day || []), ...(data.choghadiya?.night || [])], now, [rahu, data.muhurta?.yamaganda])
     : null;
   const abhijit = data?.muhurta?.abhijit;
+  // Purnimanta (full moon to full moon), the North Indian reckoning.
+  // Months are keyed "<name> Maas" -- a few share a bare name with a
+  // nakshatra (Jyeshtha, Magha, Shravana) that reads differently in Hindi.
+  const masa = data?.masa?.purnimanta;
+  const masaLabel = masa?.name
+    ? masa.adhik
+      ? t("Adhik {month}", { month: t(`${masa.name} Maas`) })
+      : t(`${masa.name} Maas`)
+    : null;
 
   return (
     <section aria-labelledby="panchang-title" className="relative mt-6 overflow-hidden rounded-[1.8rem] border-2 border-amber-300 bg-gradient-to-br from-parchment-50 via-white to-amber-50 p-4 shadow-card sm:p-6">
@@ -187,6 +197,7 @@ export default function PanchangCard() {
               icon="📅"
               label={t(data.weekday)}
               value={day.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
+              tag={masaLabel ? `🕉️ ${masaLabel}` : null}
               highlight
             />
             <Tile icon="🌙" label={t("Tithi")} value={t(data.tithi.name)} sub={`${t(`${data.tithi.paksha} Paksha`)} · ${until(data.tithi.ends_at)}`} />

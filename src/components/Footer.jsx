@@ -36,7 +36,9 @@ const socialLinksBase = [
   { label: "Threads", icon: SOCIAL_ICONS.threads, key: "threads" },
 ];
 
-export default function Footer() {
+// onLogin: the footer's "Login" link asks "Yajmaan or Pandit Ji?" first
+// (see LoginChoiceModal) instead of going straight to /login.
+export default function Footer({ onLogin }) {
   const [socialLinkUrls, setSocialLinkUrls] = useState({});
 
   useEffect(() => {
@@ -136,6 +138,7 @@ export default function Footer() {
                   key={link.label}
                   to={link.to}
                   title={link.label}
+                  onClick={link.to === "/login" && onLogin ? onLogin : undefined}
                   className="group flex items-center gap-2 text-sm text-amber-50/85 transition hover:text-white"
                 >
                   <span className="text-saffron transition group-hover:translate-x-1">

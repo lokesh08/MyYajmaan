@@ -51,6 +51,13 @@ YOGAS = [
     "Ganda", "Vriddhi", "Dhruva", "Vyaghata", "Harshana", "Vajra", "Siddhi", "Vyatipata", "Variyan",
     "Parigha", "Shiva", "Siddha", "Sadhya", "Shubha", "Shukla", "Brahma", "Indra", "Vaidhriti",
 ]
+# Lunar months, Chaitra first. A month is named by the sidereal rashi the
+# Sun is in at the new moon that starts it: Sun in Meena -> Chaitra,
+# Mesha -> Vaishakha, ... (rashi index + 1).
+MASAS = [
+    "Chaitra", "Vaishakha", "Jyeshtha", "Ashadha", "Shravana", "Bhadrapada",
+    "Ashwin", "Kartika", "Margashirsha", "Pausha", "Magha", "Phalguna",
+]
 MOVABLE_KARANAS = ["Bava", "Balava", "Kaulava", "Taitila", "Garaja", "Vanija", "Vishti"]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]  # date.weekday() order
 
@@ -138,6 +145,51 @@ def karana_name(index: int) -> str:
     if index >= 57:
         return ["Shakuni", "Chatushpada", "Naga"][index - 57]
     return MOVABLE_KARANAS[(index - 1) % 7]
+
+
+def _new_moons(ts, eph, around_t, before_days=32, after_days=62):
+    """New moon times (Skyfield Time) in a window around around_t."""
+    from skyfield import almanac
+
+    t0 = ts.tt_jd(around_t.tt - before_days)
+    t1 = ts.tt_jd(around_t.tt + after_days)
+    times, phases = almanac.find_discrete(t0, t1, almanac.moon_phases(eph))
+    return [times[i] for i in range(len(times)) if phases[i] == 0]
+
+
+def _sun_rashi(t) -> int:
+    """Sidereal (Lahiri) rashi of the Sun, 0 = Mesha."""
+    sun, _ = _longitudes(t)
+    return int(((sun - lahiri_ayanamsa(t.tt)) % 360.0) // 30)
+
+
+def _lunar_month(start_nm, end_nm) -> dict:
+    """Amanta month running from new moon start_nm to end_nm. Adhik
+    (extra) when the Sun changes no rashi in between."""
+    rashi = _sun_rashi(start_nm)
+    return {"name": MASAS[(rashi + 1) % 12], "adhik": rashi == _sun_rashi(end_nm)}
+
+
+def masa(ts, eph, sunrise_t, paksha: str) -> dict:
+    """
+    Hindu month prevailing at sunrise, both ways it is counted:
+      amanta      new moon to new moon (South & West India)
+      purnimanta  full moon to full moon (North India, Drik Panchang's
+                  default) -- same as amanta in Shukla paksha, but the
+                  Krishna paksha already carries the next month's name.
+                  An Adhik month keeps the same new-moon-to-new-moon
+                  span in both, so it isn't shifted.
+    """
+    new_moons = _new_moons(ts, eph, sunrise_t)
+    prev_i = max(i for i, nm in enumerate(new_moons) if nm.tt <= sunrise_t.tt)
+    amanta = _lunar_month(new_moons[prev_i], new_moons[prev_i + 1])
+    if paksha == "Shukla" or amanta["adhik"]:
+        purnimanta = amanta
+    else:
+        # The Krishna paksha just before an Adhik month belongs to the
+        # regular (nija) month of that name, not the Adhik one.
+        purnimanta = {"name": _lunar_month(new_moons[prev_i + 1], new_moons[prev_i + 2])["name"], "adhik": False}
+    return {"amanta": amanta, "purnimanta": purnimanta}
 
 
 def _ist(t) -> datetime:
@@ -231,6 +283,7 @@ def _compute(day_iso: str, lat: float, lon: float) -> dict:
         "weekday": weekday,
         "sunrise": sunrise.isoformat(timespec="minutes"),
         "sunset": sunset.isoformat(timespec="minutes"),
+        "masa": masa(ts, eph, sunrise_t, paksha),
         "tithi": {"index": t_index + 1, "name": t_name, "paksha": paksha, "ends_at": t_end},
         "nakshatra": {"index": n_index + 1, "name": n_name, "ends_at": n_end},
         "yoga": {"index": y_index + 1, "name": y_name, "ends_at": y_end},
