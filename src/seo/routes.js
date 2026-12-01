@@ -126,7 +126,7 @@ const OTHER_ROUTES = [
 
   // Logged-in areas.
   { pattern: '/dashboard', title: 'My Dashboard | MyYajmaan', noindex: true },
-  { pattern: '/dashboard/*', title: 'My Account | MyYajmaan', noindex: true },
+  { pattern: '/dashboard/*', title: 'Yajmaan Account | MyYajmaan', noindex: true },
   { pattern: '/pandit/dashboard', title: 'Pandit Ji Dashboard | MyYajmaan', noindex: true },
   { pattern: '/pandit/bookings', title: 'Pandit Ji Bookings | MyYajmaan', noindex: true },
   { pattern: '/pandit/feedback', title: 'Pandit Ji Feedback | MyYajmaan', noindex: true },

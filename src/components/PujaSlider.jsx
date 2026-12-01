@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { withAbortGet } from "../api";
 import { bookingFallbackImage } from "../constants/visualAssets";
 import Loader from "./common/Loader";
+import PujaCardActions from "./PujaCardActions";
 import SwipeRow from "./common/SwipeRow";
 import { optimizedImage } from "../utils/image";
 import { startBookingDraft } from "../utils/bookingFlowStorage";
@@ -69,21 +70,8 @@ function PujaCard({ puja, selectedPandit }) {
           </span>
         </div>
 
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => navigate(`/book/${puja.id}`)}
-            className="interactive-button min-h-[44px] flex-1 rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-maroon hover:text-maroon"
-          >
-            {t("View")}
-          </button>
-          <button
-            type="button"
-            onClick={handleBook}
-            className="interactive-button min-h-[44px] flex-1 rounded-full bg-maroon px-3 py-1.5 text-xs font-semibold text-white hover:bg-maroon"
-          >
-            {t("Book")}
-          </button>
+        <div className="mt-3">
+          <PujaCardActions puja={puja} onView={() => navigate(`/book/${puja.id}`)} onBook={handleBook} />
         </div>
       </div>
     </div>

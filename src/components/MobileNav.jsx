@@ -10,7 +10,7 @@ import LanguageToggle from "../i18n/LanguageToggle";
  * links and Login/Register/Logout buttons. Same links and actions as
  * the desktop header (Layout passes them in), so the two never drift.
  */
-export default function MobileNav({ open, onClose, links, isAuthenticated, userName, role, onLinkClick, onLogout }) {
+export default function MobileNav({ open, onClose, links, isAuthenticated, userName, role, onLinkClick, onLogout, onLogin }) {
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function MobileNav({ open, onClose, links, isAuthenticated, userN
     // `invisible` once closed (after the slide-out finishes) also takes the
     // links out of the tab order and away from screen readers.
     <div
-      className={`fixed inset-0 z-[90] transition-[visibility] duration-200 md:hidden ${
+      className={`fixed inset-0 z-[90] transition-[visibility] duration-200 lg:hidden ${
         open ? "visible" : "pointer-events-none invisible"
       }`}
     >
@@ -96,7 +96,7 @@ export default function MobileNav({ open, onClose, links, isAuthenticated, userN
             <div className="grid grid-cols-2 gap-3">
               <Link
                 to="/login"
-                onClick={onClose}
+                onClick={(event) => (onLogin ? onLogin(event) : onClose())}
                 className="flex min-h-[48px] items-center justify-center rounded-full border border-amber-200 text-sm font-semibold text-maroon"
               >
                 {t("Login")}
