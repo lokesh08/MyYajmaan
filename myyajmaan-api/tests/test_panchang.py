@@ -103,6 +103,27 @@ def test_abhijit_not_applicable_on_wednesday():
     assert p["muhurta"]["abhijit"]["applicable"] is False
 
 
+# (date, purnimanta, amanta) -- "+" marks an Adhik month. 2026 has Adhik
+# Jyeshtha (17 May - 15 Jun), the same span in both systems.
+MASA_REFERENCES = [
+    (date(2026, 12, 1), "Margashirsha", "Kartika"),  # Krishna paksha: purnimanta runs ahead
+    (date(2026, 11, 24), "Kartika", "Kartika"),  # Kartik Purnima
+    (date(2027, 3, 21), "Phalguna", "Phalguna"),
+    (date(2026, 5, 10), "Jyeshtha", "Vaishakha"),  # just before the Adhik month
+    (date(2026, 5, 20), "+Jyeshtha", "+Jyeshtha"),
+    (date(2026, 6, 1), "+Jyeshtha", "+Jyeshtha"),  # Krishna paksha of Adhik: not shifted
+    (date(2026, 6, 20), "Jyeshtha", "Jyeshtha"),  # nija Jyeshtha
+]
+
+
+@pytest.mark.parametrize("day, purnimanta, amanta", MASA_REFERENCES)
+def test_masa(day, purnimanta, amanta):
+    masa = panchang.get_panchang(day, "Jaipur")["masa"]
+    label = lambda m: ("+" if m["adhik"] else "") + m["name"]  # noqa: E731
+    assert label(masa["purnimanta"]) == purnimanta
+    assert label(masa["amanta"]) == amanta
+
+
 @pytest.mark.parametrize(
     "index, expected",
     [(0, ("Pratipada", "Shukla")), (10, ("Ekadashi", "Shukla")), (14, ("Purnima", "Shukla")),
