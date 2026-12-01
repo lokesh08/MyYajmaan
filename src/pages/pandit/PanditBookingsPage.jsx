@@ -3,10 +3,10 @@ import useLiveRefresh from "../../hooks/useLiveRefresh";
 import { useSearchParams } from "react-router-dom";
 
 import { usePanditPortal } from "../../context/PanditPortalContext";
-import { completeBooking, getMyBookingInvoiceUrl, getMyBookingTabCounts, listMyBookings, listMyDeclinedHistory, respondToBooking } from "../../services/panditApi";
+import { completeBooking, getMyBookingInvoiceUrl, getMyBookingTabCounts, listMyBookings, listMyDeclinedHistory } from "../../services/panditApi";
 import { showError, showSuccess } from "../../utils/toaster";
-import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import LockedNotice from "../../components/pandit/LockedNotice";
+import BookingResponseActions from "../../components/pandit/BookingResponseActions";
 import { t as tt } from "../../i18n";
 
 const TABS = [
@@ -57,8 +57,6 @@ export default function PanditBookingsPage() {
   const [declinedCount, setDeclinedCount] = useState(0);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [declineTarget, setDeclineTarget] = useState(null);
-  const [declineReason, setDeclineReason] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const silentRef = useRef(false);
@@ -115,39 +113,6 @@ export default function PanditBookingsPage() {
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  async function handleAccept(booking) {
-    setActionLoading(true);
-    try {
-      await respondToBooking(booking.id, "accept");
-      showSuccess(tt("Booking confirmed."));
-      setRefreshKey((k) => k + 1);
-    } catch (error) {
-      showError(error?.message || tt("Could not accept this booking."));
-    } finally {
-      setActionLoading(false);
-    }
-  }
-
-  async function handleDeclineConfirm() {
-    if (!declineTarget) return;
-    if (!declineReason.trim()) {
-      showError(tt("Please enter a reason for declining."));
-      return;
-    }
-    setActionLoading(true);
-    try {
-      await respondToBooking(declineTarget.id, "decline", declineReason.trim());
-      showSuccess(tt("Booking declined."));
-      setDeclineTarget(null);
-      setDeclineReason("");
-      setRefreshKey((k) => k + 1);
-    } catch (error) {
-      showError(error?.message || tt("Could not decline this booking."));
-    } finally {
-      setActionLoading(false);
-    }
-  }
 
   async function handleComplete(booking) {
     setActionLoading(true);
@@ -255,24 +220,7 @@ export default function PanditBookingsPage() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     {booking.status === "pending_pandit" ? (
-                      <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => handleAccept(booking)}
-                          className="interactive-button rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                        >
-                          {tt("Confirm")}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionLoading}
-                          onClick={() => setDeclineTarget(booking)}
-                          className="interactive-button rounded-full border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
-                        >
-                          {tt("Decline")}
-                        </button>
-                      </div>
+                      <BookingResponseActions booking={booking} onDone={() => setRefreshKey((k) => k + 1)} />
                     ) : booking.status === "confirmed" ? (
                       <button
                         type="button"
@@ -333,28 +281,6 @@ export default function PanditBookingsPage() {
           </div>
         </div>
       )}
-
-      <ConfirmDialog
-        open={Boolean(declineTarget)}
-        title={tt("Decline Booking")}
-        message={tt("Please share a reason. Admin will be notified to arrange another Pandit Ji for the customer.")}
-        confirmLabel={tt("Decline Booking")}
-        confirmClassName="bg-rose-600 hover:bg-rose-700"
-        loading={actionLoading}
-        onConfirm={handleDeclineConfirm}
-        onClose={() => {
-          setDeclineTarget(null);
-          setDeclineReason("");
-        }}
-      >
-        <textarea
-          value={declineReason}
-          onChange={(e) => setDeclineReason(e.target.value)}
-          rows={3}
-          placeholder={tt("e.g. Not available at this time slot")}
-          className="w-full rounded-xl border border-amber-200 px-3 py-2 text-sm outline-none focus:border-maroon focus:ring-2 focus:ring-amber-100"
-        />
-      </ConfirmDialog>
     </div>
   );
 }

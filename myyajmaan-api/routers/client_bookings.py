@@ -38,6 +38,11 @@ def _client():
     return service_supabase
 
 
+def _pandit_details_available(booking: dict) -> bool:
+    """Has the assigned Pandit Ji accepted, so their contact can be shared?"""
+    return bool(booking.get("pandit_id")) and booking.get("status") not in ("pending_pandit", "declined")
+
+
 def _attach_pandit_info(client, rows: list):
     pandit_ids = [row["pandit_id"] for row in rows if row.get("pandit_id")]
     if not pandit_ids:
@@ -45,15 +50,27 @@ def _attach_pandit_info(client, rows: list):
 
     resp = (
         client.table("pandits")
-        .select("id, display_name, name, avatar_url, city")
+        .select("id, user_id, display_name, name, avatar_url, city")
         .in_("id", pandit_ids)
         .execute()
     )
     pandits_by_id = {p["id"]: p for p in (getattr(resp, "data", None) or [])}
 
+    # Contact number, for the dashboard's Call / WhatsApp buttons -- same
+    # rule as _attach_rich_pandit_info: only once the assigned Pandit Ji
+    # has accepted (before that they could still be reassigned away).
+    contactable = [row for row in rows if _pandit_details_available(row)]
+    user_ids = list({pandits_by_id[r["pandit_id"]]["user_id"] for r in contactable if pandits_by_id.get(r["pandit_id"], {}).get("user_id")})
+    phones_by_user = {}
+    if user_ids:
+        users_resp = client.table("users").select("id, phone").in_("id", user_ids).execute()
+        phones_by_user = {u["id"]: u.get("phone") for u in (getattr(users_resp, "data", None) or [])}
+
     for row in rows:
         pandit = pandits_by_id.get(row.get("pandit_id")) or {}
         row["pandit_name"] = pandit.get("display_name") or pandit.get("name")
+        row["pandit_details_available"] = _pandit_details_available(row)
+        row["pandit_phone"] = phones_by_user.get(pandit.get("user_id")) if row["pandit_details_available"] else None
         # avatar_url is a raw Supabase Storage key (e.g. "pandits/xyz.jpg"),
         # not a usable <img src> on its own -- has to go through
         # get_public_url_for_key() first (same as every other pandit
@@ -76,7 +93,7 @@ def _attach_rich_pandit_info(client, booking: dict):
     contact info/bio yet -- see get_booking_detail()'s
     `pandit_details_available` flag.
     """
-    booking["pandit_details_available"] = booking.get("status") not in ("pending_pandit", "declined")
+    booking["pandit_details_available"] = _pandit_details_available(booking)
     if not booking["pandit_details_available"] or not booking.get("pandit_id"):
         return booking
 

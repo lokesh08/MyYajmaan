@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useClientPortal } from "../../context/ClientPortalContext";
 import { getMyBookingCounts, getMyClientWallet, listMyClientBookings } from "../../services/clientApi";
 import { t } from "../../i18n";
+import { telLink, whatsappLink } from "../../utils/contact";
 
 function StatCard({ label, value, accent = "text-maroon", to }) {
   const content = (
@@ -27,6 +28,49 @@ function StatCard({ label, value, accent = "text-maroon", to }) {
   }
 
   return <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">{content}</div>;
+}
+
+// Call / WhatsApp the booked Pandit Ji. Their number is only sent once
+// they've accepted (see client_bookings.py _pandit_details_available);
+// until then the booking could still go to another Pandit Ji.
+function PanditContact({ booking, customerName }) {
+  if (!booking.pandit_details_available) {
+    return <span className="text-xs text-slate-400">{t("After Pandit Ji confirms")}</span>;
+  }
+  const call = telLink(booking.pandit_phone);
+  const date = booking.booking_date || booking.date || "";
+  const time = booking.muhurat_time_slot || booking.timeslot || "";
+  const chat = whatsappLink(
+    booking.pandit_phone,
+    t("Namaste Pandit Ji 🙏, this is {name}. Writing about my MyYajmaan puja booking on {date} at {time}.", {
+      name: customerName || t("your Yajmaan"),
+      date,
+      time,
+    }),
+  );
+  if (!call) {
+    return <span className="text-xs text-slate-400">{t("Number not available")}</span>;
+  }
+  return (
+    <div className="flex justify-end gap-2">
+      <a
+        href={call}
+        title={t("Call {name}", { name: booking.pandit_name || t("Pandit Ji") })}
+        className="interactive-button inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50"
+      >
+        <span aria-hidden="true">📞</span> {t("Call")}
+      </a>
+      <a
+        href={chat}
+        target="_blank"
+        rel="noreferrer"
+        title={t("Chat with {name} on WhatsApp", { name: booking.pandit_name || t("Pandit Ji") })}
+        className="interactive-button inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+      >
+        <span aria-hidden="true">💬</span> {t("WhatsApp")}
+      </a>
+    </div>
+  );
 }
 
 export default function ClientDashboardPage() {
@@ -89,7 +133,7 @@ export default function ClientDashboardPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[500px] text-left text-sm">
+            <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="text-xs uppercase text-slate-500">
                 <tr>
                   <th className="pb-2">{t("Pandit Ji")}</th>
@@ -97,6 +141,7 @@ export default function ClientDashboardPage() {
                   <th className="pb-2">{t("Timeslot")}</th>
                   <th className="pb-2">{t("Amount")}</th>
                   <th className="pb-2">{t("Status")}</th>
+                  <th className="pb-2 text-right">{t("Contact")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-amber-50">
@@ -108,6 +153,9 @@ export default function ClientDashboardPage() {
                     <td className="py-2">{t("Rs.")}{' '}{Number(booking.amount || 0).toFixed(2)}</td>
                     <td className="py-2 capitalize">
                       {booking.status === "pending_pandit" || booking.status === "declined" ? t("Awaiting confirmation") : booking.status}
+                    </td>
+                    <td className="py-2 text-right">
+                      <PanditContact booking={booking} customerName={profile?.full_name} />
                     </td>
                   </tr>
                 ))}
