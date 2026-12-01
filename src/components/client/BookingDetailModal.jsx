@@ -6,6 +6,7 @@ import { addComplaintMessage, getComplaintForBooking, raiseComplaint } from "../
 import { showError, showSuccess } from "../../utils/toaster";
 import { panditPlaceholderImage } from "../../constants/visualAssets";
 import { t } from "../../i18n";
+import { telLink, whatsappLink } from "../../utils/contact";
 
 const STATUS_STYLES = {
   pending_pandit: "bg-amber-50 text-amber-700",
@@ -76,9 +77,21 @@ function PanditCard({ booking }) {
       )}
       {booking.pandit_about && <p className="mt-2 text-slate-600">{booking.pandit_about}</p>}
       {booking.pandit_phone && (
-        <a href={`tel:${booking.pandit_phone}`} className="interactive-button mt-3 inline-flex rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">
-          📞 {booking.pandit_phone}
-        </a>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href={telLink(booking.pandit_phone) || `tel:${booking.pandit_phone}`} className="interactive-button inline-flex rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">
+            📞 {booking.pandit_phone}
+          </a>
+          {whatsappLink(booking.pandit_phone) && (
+            <a
+              href={whatsappLink(booking.pandit_phone)}
+              target="_blank"
+              rel="noreferrer"
+              className="interactive-button inline-flex rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              💬 {t("WhatsApp")}
+            </a>
+          )}
+        </div>
       )}
     </div>
   );

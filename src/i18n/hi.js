@@ -1492,6 +1492,18 @@ const HI = {
   "Find Pandit Ji": "पंडित जी खोजें",
   "View all Pandit Ji": "सभी पंडित जी देखें",
   "Account menu": "खाता मेनू",
+
+  // ---- Dashboards: respond to / contact about bookings ----
+  "Action": "कार्रवाई",
+  "Manage": "प्रबंधित करें",
+  "Contact": "संपर्क",
+  "After Pandit Ji confirms": "पंडित जी की पुष्टि के बाद",
+  "Namaste Pandit Ji 🙏, this is {name}. Writing about my MyYajmaan puja booking on {date} at {time}.": "नमस्ते पंडित जी 🙏, मैं {name}। MyYajmaan पर {date} को {time} बजे की मेरी पूजा बुकिंग के बारे में लिख रहा/रही हूँ।",
+  "your Yajmaan": "आपका यजमान",
+  "Number not available": "नंबर उपलब्ध नहीं है",
+  "Call {name}": "{name} को कॉल करें",
+  "Call": "कॉल करें",
+  "Chat with {name} on WhatsApp": "{name} से WhatsApp पर बात करें",
   "Browse verified Pandit Ji and book the one that's right for your puja.": "सत्यापित पंडित जी देखें और अपनी पूजा के लिए सही पंडित जी बुक करें।",
 
   // ---- Login choice popup ----

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { usePanditPortal } from "../../context/PanditPortalContext";
 import { getMyBookingTabCounts, getMyWallet, listMyBookings, listMyDeclinedHistory } from "../../services/panditApi";
 import LockedNotice from "../../components/pandit/LockedNotice";
+import BookingResponseActions from "../../components/pandit/BookingResponseActions";
 import { t } from "../../i18n";
 
 function StatCard({ label, value, accent = "text-maroon", to }) {
@@ -105,7 +106,7 @@ export default function PanditDashboardPage() {
           <p className="py-6 text-center text-sm text-slate-400">{t("No upcoming bookings right now.")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[500px] text-left text-sm">
+            <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="text-xs uppercase text-slate-500">
                 <tr>
                   <th className="pb-2">{t("Customer")}</th>
@@ -113,6 +114,7 @@ export default function PanditDashboardPage() {
                   <th className="pb-2">{t("Timeslot")}</th>
                   <th className="pb-2">{t("Amount")}</th>
                   <th className="pb-2">{t("Status")}</th>
+                  <th className="pb-2 text-right">{t("Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-amber-50">
@@ -123,6 +125,16 @@ export default function PanditDashboardPage() {
                     <td className="py-2">{booking.muhurat_time_slot || booking.timeslot || "—"}</td>
                     <td className="py-2">{t("Rs.")}{' '}{Number(booking.amount || 0).toFixed(2)}</td>
                     <td className="py-2 capitalize">{booking.status === "pending_pandit" ? t("Awaiting your response") : booking.status}</td>
+                    <td className="py-2 text-right">
+                      {/* Respond right here -- same as Manage Bookings. */}
+                      {booking.status === "pending_pandit" ? (
+                        <BookingResponseActions booking={booking} onDone={() => loadOverview({ silent: true })} />
+                      ) : (
+                        <Link to="/pandit/bookings?tab=upcoming" className="text-xs font-semibold text-maroon hover:underline">
+                          {t("Manage")}
+                        </Link>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
