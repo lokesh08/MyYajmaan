@@ -12,22 +12,10 @@ import OffersBanner from "../components/OffersBanner";
 import CouponsShowcase from "../components/CouponsShowcase";
 import Testimonials from "../components/Testimonials";
 import PanditJoinBanner from "../components/PanditJoinBanner";
-import { useAuth } from "../context/AuthContext";
-import { showInfo } from "../utils/toaster";
 import { t } from "../i18n";
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { profile } = useAuth();
-
-  // Pandit Ji registration is for a new, separate account: someone
-  // already logged in would just be bounced back to their dashboard.
-  const handleBecomePandit = (event) => {
-    if (profile) {
-      event.preventDefault();
-      showInfo(t("Please log out first to register as a Pandit Ji with a separate account."));
-    }
-  };
 
   const handleViewPandit = (pandit) => {
     navigate(`/pandit/${pandit.id}`);
@@ -93,17 +81,15 @@ export default function HomePage() {
                 >
                   {t("Book a Puja")}
                 </Link>
-                {profile?.role !== "pandit" && (
-                  <Link
-                    to="/pandit/register"
-                    onClick={handleBecomePandit}
-                    aria-label={t("Become a Pandit Ji - register as a pandit")}
-                    title={t("Register as a Pandit Ji")}
-                    className="interactive-button inline-flex min-h-[44px] items-center rounded-full border border-white/50 bg-black/20 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/15 sm:border-white/35 sm:bg-transparent sm:px-5 sm:py-3 sm:backdrop-blur-none"
-                  >
-                    {t("Become a Pandit Ji")}<span aria-hidden="true" className="ml-1.5">›</span>
-                  </Link>
-                )}
+                {/* Joining as a Pandit Ji has its own card below
+                    (PanditJoinBenefits); the hero is for yajmaans. */}
+                <Link
+                  to="/pandits"
+                  title={t("Find a Pandit Ji near you")}
+                  className="interactive-button inline-flex min-h-[44px] items-center rounded-full border border-white/50 bg-black/20 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/15 sm:border-white/35 sm:bg-transparent sm:px-5 sm:py-3 sm:backdrop-blur-none"
+                >
+                  {t("Find a Pandit Ji")}<span aria-hidden="true" className="ml-1.5">›</span>
+                </Link>
               </div>
             </div>
           </div>

@@ -74,3 +74,47 @@ def grant_signup_rewards(user: dict) -> None:
         )
     except Exception:
         logger.exception("Could not credit referral reward for new user %s", user_id)
+
+
+# New Pandit Ji get this once, when admin first approves their profile
+# (not at sign-up, so unverified throwaway registrations can't farm it).
+# Fixed like SIGNUP_WALLET_BONUS; the home page advertises it, so keep
+# src/components/PanditJoinBenefits.jsx in step if it changes.
+PANDIT_JOINING_BONUS = 51
+PANDIT_JOINING_BONUS_REASON = "pandit_joining_bonus"
+
+
+def grant_pandit_joining_bonus(pandit: dict) -> bool:
+    """
+    Credits PANDIT_JOINING_BONUS to the approved Pandit Ji's wallet,
+    at most once per account -- approval can happen again after a
+    rejection, so the ledger is checked first. Returns True when paid
+    now. Never raises: a wallet problem must not undo the approval.
+    """
+    user_id = pandit.get("user_id")
+    if not user_id or service_supabase is None:
+        return False
+
+    try:
+        already = (
+            service_supabase.table("wallet_transactions")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("reason", PANDIT_JOINING_BONUS_REASON)
+            .limit(1)
+            .execute()
+        )
+        if getattr(already, "data", None):
+            return False
+
+        new_balance = credit_wallet(
+            user_id=user_id,
+            amount=PANDIT_JOINING_BONUS,
+            reason=PANDIT_JOINING_BONUS_REASON,
+            reference_type="pandit",
+            reference_id=pandit.get("id"),
+        )
+        return new_balance is not None
+    except Exception:
+        logger.exception("Could not credit joining bonus for pandit %s", pandit.get("id"))
+        return False

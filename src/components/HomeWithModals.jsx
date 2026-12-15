@@ -7,14 +7,7 @@ import { withAbortGet } from "../api"; // use the withAbortGet helper
 import { useAuth } from "../context/AuthContext";
 import { showInfo } from "../utils/toaster";
 import { t } from "../i18n";
-import { clearBookingDraft } from "../utils/bookingFlowStorage";
-
-// "Search & Book Pujas Easily" -- the booking steps, each opens Book Puja.
-const BOOKING_STEPS = [
-  { icon: "🛕", label: "Choose a Puja or Occasion" },
-  { icon: "🗓️", label: "Select Date & Time" },
-  { icon: "✅", label: "Complete Your Payment & Get Confirmed" },
-];
+import PanditJoinBenefits from "./PanditJoinBenefits";
 
 // "Why Choose Our Pandit Ji" -- icon, title, one line of detail.
 const PROMISES = [
@@ -45,6 +38,15 @@ export default function HomeWithModals() {
   const [countdown, setCountdown] = useState(null);
   // Admin-configured referral amounts (public); fallbacks until loaded.
   const [rewards, setRewards] = useState({ signupReward: "₹25", bookingReward: "₹51" });
+  // "N verified Pandit Ji" on the Why Choose card -- the real total of
+  // approved Pandit Ji (1 row requested, only the total is used).
+  const [verifiedCount, setVerifiedCount] = useState(0);
+
+  useEffect(() => {
+    const { promise, controller } = withAbortGet("/pandits/browse", { params: { page: 1, page_size: 1 } });
+    promise.then((data) => setVerifiedCount(Number(data?.total) || 0)).catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   // keep refs to controllers so we can abort on unmount
   const muhratControllerRef = useRef(null);
@@ -141,58 +143,27 @@ export default function HomeWithModals() {
 
   return (
     <div className="grid gap-3 lg:grid-cols-3">
-      {/* 1. Search & Book Pujas Easily (+ the Shubh Muhurat offer when one is live) */}
-      <div className="flex flex-col rounded-[1.1rem] border border-amber-200 bg-white p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-serif text-lg font-semibold text-maroon">{t("Search & Book Pujas Easily")}</h2>
-            <p className="mt-1 text-sm leading-5 text-slate-500">{t("Find popular poojas for home, family, career, health and more in a few clicks.")}</p>
-          </div>
-          <Link
-            to="/book"
-            onClick={clearBookingDraft}
-            className="interactive-button inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-full bg-maroon px-4 text-sm font-semibold text-white shadow-sm"
-          >
-            {t("Book a Puja")} <span aria-hidden="true">›</span>
-          </Link>
-        </div>
+      {/* Shubh Muhurat offer, when one is live -- full width above the cards. */}
+      {muhratActive && (
+        <button
+          type="button"
+          onClick={() => setMuhratOpen(true)}
+          aria-label={t("View today muhurat offer")}
+          className="flex items-center justify-between gap-2 rounded-xl lg:col-span-3 lg:px-4 border border-amber-300 bg-gradient-to-r from-amber-50 to-white px-3 py-2 text-left"
+        >
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-saffron">🪔 {t("Shubh Muhurat offer live")}</span>
+            <span className="block truncate text-sm font-semibold text-maroon">{muhrat.title}</span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className="block font-mono text-sm font-bold text-maroon">{countdown != null ? formatCountdown(countdown) : ""}</span>
+            <span className="text-xs font-semibold text-saffron">{t("View Muhurat")} ›</span>
+          </span>
+        </button>
+      )}
 
-        {muhratActive && (
-          <button
-            type="button"
-            onClick={() => setMuhratOpen(true)}
-            aria-label={t("View today muhurat offer")}
-            className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 to-white px-3 py-2 text-left"
-          >
-            <span className="min-w-0">
-              <span className="block text-xs font-semibold text-saffron">🪔 {t("Shubh Muhurat offer live")}</span>
-              <span className="block truncate text-sm font-semibold text-maroon">{muhrat.title}</span>
-            </span>
-            <span className="shrink-0 text-right">
-              <span className="block font-mono text-sm font-bold text-maroon">{countdown != null ? formatCountdown(countdown) : ""}</span>
-              <span className="text-xs font-semibold text-saffron">{t("View Muhurat")} ›</span>
-            </span>
-          </button>
-        )}
-
-        <ol className="mt-3 space-y-2">
-          {BOOKING_STEPS.map((step) => (
-            <li key={step.label}>
-              <Link
-                to="/book"
-                onClick={clearBookingDraft}
-                className="group flex min-h-[48px] items-center gap-3 rounded-xl border border-amber-100 bg-white px-2.5 py-2 transition hover:border-saffron hover:bg-amber-50/60"
-              >
-                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-maroon to-maroon-deep text-base text-white shadow-sm">
-                  {step.icon}
-                </span>
-                <span className="flex-1 text-sm font-semibold text-slate-700">{t(step.label)}</span>
-                <span aria-hidden="true" className="text-saffron transition group-hover:translate-x-0.5">›</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      </div>
+      {/* 1. Become a Pandit Ji: joining bonus, earnings estimate, steps. */}
+      <PanditJoinBenefits />
 
       {/* 2. Refer & Earn -- a headline feature, so it stands out: brand
           gradient, gold button, both reward amounts. */}
@@ -226,22 +197,48 @@ export default function HomeWithModals() {
             </div>
           </div>
 
-          <button
-            type="button"
-            aria-label={t("Refer and earn rewards")}
-            className="interactive-button mt-auto inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold to-sand px-4 py-2 text-sm font-bold text-maroon-dark shadow-md transition hover:shadow-lg"
-            style={{ marginTop: "0.9rem" }}
-            onClick={handleReferNow}
-          >
-            {t("Invite Now & Earn")}
-            <span aria-hidden="true">→</span>
-          </button>
-          <p className="mt-2 text-center text-xs text-amber-100/90">{t("More puja bookings by your friends = more rewards")}</p>
+          {/* How it works -- both rewards go to the person inviting
+              (referral_signup / referral_first_booking). */}
+          <div className="mt-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold/90">{t("How it works")}</p>
+            <ol className="relative mt-2 space-y-3 border-l border-dashed border-gold/40 pl-5">
+              {[
+                { icon: "📤", title: t("Share your link"), detail: t("Send it on WhatsApp, SMS or anywhere.") },
+                { icon: "🙋", title: t("Friend signs up"), detail: t("You earn {amount} in your wallet.", { amount: rewards.signupReward }) },
+                { icon: "🪔", title: t("Friend books their first puja"), detail: t("You earn {amount} more.", { amount: rewards.bookingReward }) },
+              ].map((step) => (
+                <li key={step.title} className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-[2.05rem] top-0 flex h-7 w-7 items-center justify-center rounded-full bg-maroon-dark text-sm ring-2 ring-gold/60"
+                  >
+                    {step.icon}
+                  </span>
+                  <span className="block text-sm font-semibold text-amber-50">{step.title}</span>
+                  <span className="block text-xs text-amber-100/80">{step.detail}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          {/* Pinned to the bottom so the card's height matches its neighbours. */}
+          <div className="mt-auto pt-4">
+            <button
+              type="button"
+              aria-label={t("Refer and earn rewards")}
+              className="interactive-button inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold to-sand px-4 py-2 text-sm font-bold text-maroon-dark shadow-md transition hover:shadow-lg"
+              onClick={handleReferNow}
+            >
+              {t("Invite Now & Earn")}
+              <span aria-hidden="true">→</span>
+            </button>
+            <p className="mt-2 text-center text-xs text-amber-100/90">{t("More puja bookings by your friends = more rewards")}</p>
+          </div>
         </div>
       </div>
 
       {/* 3. Why Choose Our Pandit Ji */}
-      <div className="rounded-[1.1rem] border border-amber-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-col rounded-[1.1rem] border border-amber-200 bg-white p-4 shadow-sm">
         <h2 className="font-serif text-lg font-semibold text-maroon">{t("Why Choose Our Pandit Ji")}</h2>
         <ul className="mt-3 space-y-3">
           {PROMISES.map((item) => (
@@ -256,6 +253,29 @@ export default function HomeWithModals() {
             </li>
           ))}
         </ul>
+
+        {/* Live count of approved Pandit Ji + a way to browse them,
+            pinned to the bottom so the card fills its height. */}
+        <div className="mt-auto pt-4">
+          <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-3">
+            {verifiedCount > 0 && (
+              <p className="flex items-center gap-2 text-sm text-slate-700">
+                <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-base ring-1 ring-emerald-200">✅</span>
+                <span>
+                  <span className="font-serif text-lg font-bold text-maroon">{verifiedCount}</span>{" "}
+                  {t("verified Pandit Ji ready to serve")}
+                </span>
+              </p>
+            )}
+            <Link
+              to="/pandits"
+              title={t("Find a Pandit Ji near you")}
+              className={`interactive-button inline-flex min-h-[42px] w-full items-center justify-center gap-1 rounded-full bg-maroon px-4 text-sm font-semibold text-white shadow-sm ${verifiedCount > 0 ? "mt-3" : ""}`}
+            >
+              {t("Find a Pandit Ji")} <span aria-hidden="true">›</span>
+            </Link>
+          </div>
+        </div>
       </div>
 
       <ReferEarnModal
