@@ -22,6 +22,7 @@ from decline_tracking import get_consecutive_declines, get_decline_alerts
 from notifications import notify_user
 from permissions import require_admin_roles
 from routers.auth import supabase_signup
+from signup_rewards import PANDIT_JOINING_BONUS, grant_pandit_joining_bonus
 
 router = APIRouter(prefix="/admin/pandits", tags=["admin-pandits"])
 
@@ -477,17 +478,27 @@ async def approve_pandit(
         },
     )
 
+    # One-time joining bonus (first approval only -- see signup_rewards.py).
+    bonus_paid = grant_pandit_joining_bonus(pandit)
+
     if pandit.get("user_id"):
+        message = "Your Pandit Ji profile has been approved. You're now live and can receive bookings."
+        if bonus_paid:
+            message += f" A joining bonus of Rs. {PANDIT_JOINING_BONUS} has been added to your wallet."
         await notify_user(
             user_id=pandit["user_id"],
             type="PANDIT_APPROVED",
             title="Profile approved!",
-            message="Your Pandit Ji profile has been approved. You're now live and can receive bookings.",
-            link="/pandit/profile",
-            metadata={"pandit_id": pandit_id},
+            message=message,
+            link="/pandit/wallet" if bonus_paid else "/pandit/profile",
+            metadata={"pandit_id": pandit_id, "joining_bonus": PANDIT_JOINING_BONUS if bonus_paid else 0},
         )
 
-    return {"message": "Pandit Ji approved successfully.", "status": "approved"}
+    return {
+        "message": "Pandit Ji approved successfully.",
+        "status": "approved",
+        "joining_bonus_paid": PANDIT_JOINING_BONUS if bonus_paid else 0,
+    }
 
 
 class RejectPanditIn(BaseModel):

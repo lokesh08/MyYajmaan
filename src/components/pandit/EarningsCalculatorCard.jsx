@@ -15,17 +15,17 @@ const TIERS = [
   { max: Infinity, label: "Top Pandit Ji", className: "bg-gradient-to-r from-saffron to-gold text-white border-transparent" },
 ];
 
-function getTier(pujasPerMonth) {
+export function getTier(pujasPerMonth) {
   return TIERS.find((tier) => pujasPerMonth <= tier.max);
 }
 
-function formatRupees(value) {
+export function formatRupees(value) {
   return `₹${Math.round(value).toLocaleString("en-IN")}`;
 }
 
 /** Eases a displayed number toward `target` for a satisfying "ticking" feel
  * instead of the total just snapping when a slider moves. */
-function useAnimatedNumber(target, durationMs = 350) {
+export function useAnimatedNumber(target, durationMs = 350) {
   const [displayed, setDisplayed] = useState(target);
   const frameRef = useRef(null);
   const startRef = useRef({ value: target, time: 0 });
@@ -98,45 +98,6 @@ export default function EarningsCalculatorCard({ ctaLabel = "Register as Pandit 
 
   return (
     <div className="relative overflow-hidden rounded-[1.75rem] border border-amber-100 bg-white shadow-float">
-      <style>{`
-        .earnings-slider {
-          -webkit-appearance: none;
-          appearance: none;
-          width: 100%;
-          height: 8px;
-          border-radius: 9999px;
-          outline: none;
-          cursor: pointer;
-        }
-        .earnings-slider::-webkit-slider-thumb {
-          -webkit-appearance: none;
-          appearance: none;
-          height: 24px;
-          width: 24px;
-          border-radius: 9999px;
-          background: linear-gradient(135deg, var(--color-saffron), var(--color-maroon));
-          border: 3px solid var(--color-white);
-          box-shadow: var(--shadow-thumb);
-          cursor: pointer;
-          transition: transform 0.15s ease;
-        }
-        .earnings-slider::-webkit-slider-thumb:hover { transform: scale(1.15); }
-        .earnings-slider::-moz-range-thumb {
-          height: 24px;
-          width: 24px;
-          border-radius: 9999px;
-          background: linear-gradient(135deg, var(--color-saffron), var(--color-maroon));
-          border: 3px solid var(--color-white);
-          box-shadow: var(--shadow-thumb);
-          cursor: pointer;
-        }
-        .earnings-slider::-moz-range-track { background: transparent; }
-        @keyframes earnings-glow {
-          0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-saffron) 45%, transparent); }
-          50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-saffron) 0%, transparent); }
-        }
-        .earnings-cta { animation: earnings-glow 2.2s ease-in-out infinite; }
-      `}</style>
 
       {/* ambient glow, matching the header's diya-light motif elsewhere in the app */}
       <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-saffron/20 blur-3xl" />
