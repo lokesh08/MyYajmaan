@@ -110,6 +110,8 @@ const HI = {
   "Share": "शेयर करें",
   "More": "और",
   "Load more": "और देखें",
+  "Loading more...": "और लोड हो रहे हैं...",
+  "That's everything": "बस इतना ही",
   "Unavailable": "उपलब्ध नहीं",
   "Not provided": "नहीं दिया गया",
   "To be confirmed": "पुष्टि होनी है",

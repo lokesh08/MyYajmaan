@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getNotificationsSocketUrl } from "../services/notificationsApi";
 import { getMessagingUnreadCount, listInbox, markInboxItemRead } from "../services/messagingApi";
+import { appendUnique, pageHasMore } from "../utils/pagedList";
+
+const INBOX_PAGE_SIZE = 20;
 
 const RECONNECT_START_DELAY_MS = 500;
 const RECONNECT_MAX_DELAY_MS = 15000;
@@ -40,30 +43,44 @@ export default function useMessagingCenter(enabled) {
       .catch(() => {});
   }, []);
 
-  const loadFirstPage = useCallback(() => {
+  // Refs mirror state so loadMore can be fired repeatedly by the scroll
+  // observer without stale closures or overlapping requests.
+  const itemsRef = useRef([]);
+  const loadingRef = useRef(false);
+  const hasMoreRef = useRef(false);
+  const generationRef = useRef(0);
+  itemsRef.current = items;
+
+  const fetchChunk = useCallback((reset) => {
+    const generation = reset ? ++generationRef.current : generationRef.current;
+    const offset = reset ? 0 : itemsRef.current.length;
+    loadingRef.current = true;
     setLoading(true);
-    listInbox({ offset: 0, limit: 20 })
+    listInbox({ offset, limit: INBOX_PAGE_SIZE })
       .then((data) => {
-        if (!mountedRef.current) return;
-        setItems(data?.items || []);
-        setHasMore(Boolean(data?.has_more));
+        if (!mountedRef.current || generation !== generationRef.current) return;
+        const page = data?.items || [];
+        const next = reset ? page : appendUnique(itemsRef.current, page);
+        const more = pageHasMore(data, offset + page.length, INBOX_PAGE_SIZE, page.length);
+        itemsRef.current = next;
+        hasMoreRef.current = more;
+        setItems(next);
+        setHasMore(more);
       })
       .catch(() => {})
-      .finally(() => mountedRef.current && setLoading(false));
+      .finally(() => {
+        if (!mountedRef.current || generation !== generationRef.current) return;
+        loadingRef.current = false;
+        setLoading(false);
+      });
   }, []);
 
+  const loadFirstPage = useCallback(() => fetchChunk(true), [fetchChunk]);
+
   const loadMore = useCallback(() => {
-    if (loading || !hasMore || items.length === 0) return;
-    setLoading(true);
-    listInbox({ offset: items.length, limit: 20 })
-      .then((data) => {
-        if (!mountedRef.current) return;
-        setItems((current) => [...current, ...(data?.items || [])]);
-        setHasMore(Boolean(data?.has_more));
-      })
-      .catch(() => {})
-      .finally(() => mountedRef.current && setLoading(false));
-  }, [loading, hasMore, items]);
+    if (loadingRef.current || !hasMoreRef.current) return;
+    fetchChunk(false);
+  }, [fetchChunk]);
 
   const markRead = useCallback((item) => {
     if (!item || item.is_read) return;
@@ -105,14 +122,14 @@ export default function useMessagingCenter(enabled) {
           const payload = JSON.parse(event.data);
           if (payload?.event === "notification" && payload.notification) {
             const n = payload.notification;
-            setItems((current) => [
+            setItems((current) => current.some((row) => row.kind === "notification" && row.id === n.id) ? current : [
               { id: n.id, kind: "notification", title: n.title, body: n.message, from_name: "MyYajmaan", is_read: false, link: n.link, created_at: n.created_at },
               ...current,
             ]);
             setUnreadCount((current) => current + 1);
           } else if (payload?.event === "message" && payload.message) {
             const m = payload.message;
-            setItems((current) => [
+            setItems((current) => current.some((row) => row.kind === "message" && row.id === m.id) ? current : [
               { id: m.id, kind: "message", title: m.subject, body: m.body, from_name: m.from_name, is_read: false, link: null, created_at: m.created_at },
               ...current,
             ]);
