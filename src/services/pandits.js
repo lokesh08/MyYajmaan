@@ -3,18 +3,43 @@ import { getServiceMode, requestJson } from './apiClient';
 import { get } from '../api';
 
 // "Find Pandit Ji" page: one page of approved Pandit Ji plus the total.
-// sort: 'recommended' | 'price_asc' | 'price_desc'.
-export function browsePandits({ page = 1, pageSize = 12, name, pincode, sort } = {}, { signal } = {}) {
+// With a location (lat/lng, or a 6-digit PIN code) results are nearest
+// first, each with a `travel` quote, and the response has `location`.
+// sort: 'recommended' | 'distance' | 'price_asc' | 'price_desc'.
+export function browsePandits({ page = 1, pageSize = 12, name, pincode, lat, lng, sort } = {}, { signal } = {}) {
   return get('/pandits/browse', {
     params: {
       page,
       page_size: pageSize,
       name: name || undefined,
       pincode: pincode || undefined,
+      lat: lat ?? undefined,
+      lng: lng ?? undefined,
       sort: sort || undefined,
     },
     signal,
   });
+}
+
+// Where distance is measured from for the logged-in visitor: their
+// default address (pin or PIN centre, rounded) or a Pandit Ji's own
+// profile -- { source, address_id, label, city, pincode, latitude, longitude }.
+export function getMyDefaultLocation({ signal } = {}) {
+  return get('/me/addresses/default-location', { signal });
+}
+
+// Distance + travel charge from one Pandit Ji to one location
+// ({ lat, lng } and/or { pincode }) -- { travel: {...}, free_km, max_km }.
+export function getPanditTravelQuote(panditId, { lat, lng, pincode } = {}, { signal } = {}) {
+  return get(`/pandits/${encodeURIComponent(panditId)}/travel`, {
+    params: { lat: lat ?? undefined, lng: lng ?? undefined, pincode: pincode || undefined },
+    signal,
+  });
+}
+
+// Admin-configured travel bands: { free_km, max_km, bands: [{ up_to_km, charge }] }.
+export function getTravelSettings() {
+  return get('/settings/travel');
 }
 
 // PIN code of the logged-in visitor's default address (or a Pandit Ji's
@@ -27,7 +52,9 @@ export function getMyDefaultPincode({ signal } = {}) {
 // single point, not a service radius, so exact matching would almost
 // always return nobody. City is the reliable signal; pincode is only
 // ever shown to the customer as information (see SelectPandit.jsx).
-export async function fetchAvailablePandits(pujaId, date, timeslot, { city, signal } = {}) {
+// `location` ({ lat, lng, pincode } of the booking address) makes the API
+// add each Pandit Ji's distance/travel charge and put reachable ones first.
+export async function fetchAvailablePandits(pujaId, date, timeslot, { city, location, signal } = {}) {
   const serviceMode = getServiceMode();
 
   // If API mode, call requestJson with params and optional signal
@@ -38,7 +65,15 @@ export async function fetchAvailablePandits(pujaId, date, timeslot, { city, sign
         // Backend query param is puja_id (snake_case), not pujaId --
         // this mismatch previously meant the real API path silently
         // ignored which puja was selected.
-        params: { puja_id: pujaId, date, timeslot, city: city || undefined },
+        params: {
+          puja_id: pujaId,
+          date,
+          timeslot,
+          city: city || undefined,
+          lat: location?.lat ?? undefined,
+          lng: location?.lng ?? undefined,
+          pincode: location?.pincode || undefined,
+        },
         signal,
       });
 

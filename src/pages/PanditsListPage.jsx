@@ -1,84 +1,109 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { PanditCard } from "../components/Pandits";
 import { Loader } from "../components/common";
-import { browsePandits, getMyDefaultPincode } from "../services/pandits";
+import InfiniteScrollSentinel from "../components/common/InfiniteScrollSentinel";
+import usePagedList from "../hooks/usePagedList";
+import { browsePandits, getMyDefaultLocation } from "../services/pandits";
+import { listMyAddresses } from "../services/clientApi";
+import { addressLocationParams, roundCoord, travelGroup } from "../utils/travel";
 import { t } from "../i18n";
 
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 400;
-const SORT_OPTIONS = [
+
+const SORTS_WITH_LOCATION = [
+  { value: "distance", label: "Nearest first" },
+  { value: "price_asc", label: "Price: Low to High" },
+  { value: "price_desc", label: "Price: High to Low" },
+];
+const SORTS_WITHOUT_LOCATION = [
   { value: "recommended", label: "Recommended" },
   { value: "price_asc", label: "Price: Low to High" },
   { value: "price_desc", label: "Price: High to Low" },
 ];
 
+const GROUP_HEADINGS = {
+  nearby: { title: "Near you", note: "Within {km} km · no travel charge" },
+  travel: { title: "Will travel to you", note: "A small travel charge is added at checkout" },
+  unavailable: { title: "Not available at your location", note: "These Pandit Ji don't travel this far" },
+  unknown: { title: "Location not confirmed yet", note: "Our team is still confirming where these Pandit Ji serve" },
+};
+
 const inputClass =
   "w-full rounded-full border border-amber-200 bg-white px-4 py-2.5 text-sm text-slate-700 shadow-sm transition focus:border-maroon focus:outline-none";
-
-// Page numbers around the current one, with "…" gaps: 1 … 4 5 6 … 12
-function pageWindow(current, total) {
-  const pages = new Set([1, total, current - 1, current, current + 1]);
-  const sorted = [...pages].filter((n) => n >= 1 && n <= total).sort((a, b) => a - b);
-  const out = [];
-  sorted.forEach((n, i) => {
-    if (i > 0 && n - sorted[i - 1] > 1) out.push(`gap-${n}`);
-    out.push(n);
-  });
-  return out;
-}
 
 const isCanceled = (err) => err?.isCanceled || err?.name === "CanceledError";
 
 /**
- * "Find Pandit Ji" -- every approved Pandit Ji, paged from the server,
- * filterable by name and PIN code and sortable by starting price.
+ * "Find Pandit Ji" -- nearest first.
  *
- * Filters live in the URL (?q=&pin=&sort=&page=) so Back from a Pandit
- * Ji's page lands on the same results. A logged-in visitor arriving
- * without a ?pin= gets their default address's PIN pre-filled; clearing
- * it leaves an empty ?pin= behind so it isn't pre-filled again.
+ * The location distance is measured from lives in the URL (?lat=&lng=
+ * or ?pin=, plus ?near= for its label) so Back from a Pandit Ji's page
+ * lands on the same list. A logged-in visitor without one gets their
+ * default address; anyone can switch to a saved address, their current
+ * location or a PIN code. ?loc=none means "show everyone" and stops the
+ * default from being applied again.
+ *
+ * Results load 12 at a time as the page is scrolled: bookable Pandit Ji
+ * (near, then travelling for a charge), then those who don't travel this
+ * far, then those whose location isn't confirmed; >100 km never shown.
  */
 export default function PanditsListPage() {
   const navigate = useNavigate();
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, loading: authLoading, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const name = searchParams.get("q") || "";
-  const pincode = searchParams.get("pin") || "";
-  const sort = searchParams.get("sort") || "recommended";
-  const page = Math.max(1, Number.parseInt(searchParams.get("page"), 10) || 1);
+  const lat = searchParams.get("lat") || "";
+  const lng = searchParams.get("lng") || "";
+  const pin = searchParams.get("pin") || "";
+  const near = searchParams.get("near") || "";
+  const locationOff = searchParams.get("loc") === "none";
+  const hasLocation = Boolean((lat && lng) || pin);
+  const sortOptions = hasLocation ? SORTS_WITH_LOCATION : SORTS_WITHOUT_LOCATION;
+  const sortParam = searchParams.get("sort") || "";
+  const sort = sortOptions.some((option) => option.value === sortParam) ? sortParam : sortOptions[0].value;
 
-  // Typed text, pushed to the URL after a pause.
   const [nameInput, setNameInput] = useState(name);
-  const [pinInput, setPinInput] = useState(pincode);
+  const [resolvingDefault, setResolvingDefault] = useState(!hasLocation && !locationOff);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
-  const [defaultPincode, setDefaultPincode] = useState(null);
-  const [resolvingDefault, setResolvingDefault] = useState(!searchParams.has("pin"));
+  const updateParams = useCallback(
+    (changes) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(changes).forEach(([key, value]) => {
+            if (value !== undefined && value !== null && value !== "") next.set(key, String(value));
+            else next.delete(key);
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
-  const [items, setItems] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const setLocation = useCallback(
+    (location) => {
+      // One location at a time: coordinates or a PIN, never both stale.
+      updateParams({
+        lat: location?.lat,
+        lng: location?.lng,
+        pin: location?.lat !== undefined ? undefined : location?.pincode,
+        near: location?.label,
+        loc: location ? undefined : "none",
+        sort: undefined,
+      });
+      setPickerOpen(false);
+    },
+    [updateParams],
+  );
 
-  function updateParams(changes, { resetPage = true } = {}) {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        Object.entries(changes).forEach(([key, value]) => {
-          // pin is kept even when empty -- see the component comment.
-          if (value || (key === "pin" && value === "")) next.set(key, value);
-          else next.delete(key);
-        });
-        if (resetPage) next.delete("page");
-        return next;
-      },
-      { replace: true },
-    );
-  }
-
-  // Pre-fill the logged-in visitor's PIN code, once.
+  // Logged in, no location chosen yet: use the default address, once.
   useEffect(() => {
     if (!resolvingDefault || authLoading) return undefined;
     if (!isAuthenticated) {
@@ -86,142 +111,158 @@ export default function PanditsListPage() {
       return undefined;
     }
     const controller = new AbortController();
-    getMyDefaultPincode({ signal: controller.signal })
+    getMyDefaultLocation({ signal: controller.signal })
       .then((data) => {
-        const pin = (data?.pincode || "").trim();
-        setDefaultPincode(pin || null);
-        if (pin) {
-          setPinInput(pin);
-          updateParams({ pin });
+        const label = [data?.label, data?.city].filter(Boolean).join(", ") || undefined;
+        if (data?.latitude != null && data?.longitude != null) {
+          setLocation({ lat: roundCoord(data.latitude), lng: roundCoord(data.longitude), label });
+        } else if (data?.pincode) {
+          setLocation({ pincode: data.pincode, label: label || `PIN ${data.pincode}` });
         }
       })
       .catch((err) => {
-        if (isCanceled(err)) return;
-        // No default PIN is fine -- just show everyone.
-        console.warn("Default PIN code lookup failed:", err);
+        if (!isCanceled(err)) console.warn("Default location lookup failed:", err);
       })
-      // An aborted run (unmount, StrictMode's double effect) must leave
-      // the flag alone so the run that replaces it can still apply.
       .finally(() => {
         if (!controller.signal.aborted) setResolvingDefault(false);
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvingDefault, authLoading, isAuthenticated]);
+  }, [resolvingDefault, authLoading, isAuthenticated, setLocation]);
 
-  // Debounce the text boxes into the URL.
+  // Debounce the name box into the URL.
   useEffect(() => {
     if (nameInput.trim() === name) return undefined;
     const timer = setTimeout(() => updateParams({ q: nameInput.trim() }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nameInput]);
-
-  useEffect(() => {
-    if (resolvingDefault || pinInput === pincode) return undefined;
-    const timer = setTimeout(() => updateParams({ pin: pinInput }), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pinInput]);
-
-  // Keep the boxes in step when the URL changes underneath them (Back).
+  }, [nameInput, name, updateParams]);
   useEffect(() => setNameInput((current) => (current.trim() === name ? current : name)), [name]);
-  useEffect(() => setPinInput(pincode), [pincode]);
+
+  const fetchPage = useCallback(
+    ({ offset, limit }) =>
+      browsePandits({
+        page: Math.floor(offset / limit) + 1,
+        pageSize: limit,
+        name,
+        sort,
+        lat: lat || undefined,
+        lng: lng || undefined,
+        pincode: pin || undefined,
+      }),
+    [name, sort, lat, lng, pin],
+  );
+
+  const [error, setError] = useState(null);
+  const list = usePagedList(fetchPage, {
+    pageSize: PAGE_SIZE,
+    enabled: false,
+    onError: (err) => {
+      console.error("Pandit Ji list load error:", err);
+      setError(err?.message || t("Failed to load pandits"));
+    },
+  });
+  const { reload } = list;
 
   useEffect(() => {
-    if (resolvingDefault) return undefined;
-    const controller = new AbortController();
-    setLoading(true);
+    if (resolvingDefault) return;
     setError(null);
-    browsePandits({ page, pageSize: PAGE_SIZE, name, pincode, sort }, { signal: controller.signal })
-      .then((data) => {
-        setItems(Array.isArray(data?.items) ? data.items : []);
-        setTotal(Number(data?.total) || 0);
-      })
-      .catch((err) => {
-        if (isCanceled(err)) return;
-        console.error("Pandit Ji list load error:", err);
-        setError(err?.message || t("Failed to load pandits"));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [page, name, pincode, sort, resolvingDefault]);
+    reload();
+  }, [fetchPage, resolvingDefault, reload]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  // A page past the end (filters narrowed, or an old link): go to the last one.
-  useEffect(() => {
-    if (!loading && total > 0 && page > totalPages) {
-      updateParams({ page: String(totalPages) }, { resetPage: false });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, total, page, totalPages]);
-
-  function goToPage(next) {
-    updateParams({ page: next > 1 ? String(next) : "" }, { resetPage: false });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function clearFilters() {
-    setNameInput("");
-    setPinInput("");
-    updateParams({ q: "", pin: "", sort: "" });
-  }
-
-  function showAllPincodes() {
-    setPinInput("");
-    updateParams({ pin: "" });
-  }
+  const total = Number(list.meta?.total) || 0;
+  const freeKm = list.meta?.location?.free_km;
+  const maxKm = list.meta?.location?.max_km;
 
   const handleView = (pandit) => navigate(`/pandit/${pandit.id}`);
-  // Same as the home page: booking starts from the Pandit Ji's puja list.
   const handleSelect = (pandit) => navigate(`/pandit/${pandit.id}`, { state: { scrollToPujas: true } });
 
-  const hasFilters = Boolean(name || pincode || sort !== "recommended");
-  const showingDefaultPin = Boolean(defaultPincode && pincode === defaultPincode);
+  const firstLoad = resolvingDefault || (list.loading && list.items.length === 0);
+
+  // Insert a section heading wherever the availability group changes.
+  const rows = useMemo(() => {
+    const out = [];
+    let previous = null;
+    list.items.forEach((pandit) => {
+      const group = travelGroup(pandit.travel);
+      if (group && group !== previous) {
+        out.push({ heading: group });
+        previous = group;
+      }
+      out.push({ pandit });
+    });
+    return out;
+  }, [list.items]);
+
+  const locationLabel = near || (pin ? `PIN ${pin}` : t("Selected location"));
 
   return (
     <section className="mx-auto max-w-[1320px] px-4 py-5 sm:px-6 lg:px-8">
       <div className="rounded-[1.8rem] border border-amber-200 bg-parchment-50 p-4 shadow-card sm:p-6">
         <h1 className="font-serif text-[1.8rem] font-semibold text-maroon sm:text-[2rem]">{t("Find Pandit Ji")}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {t("Browse verified Pandit Ji and book the one that's right for your puja.")}
+          {t("Verified Pandit Ji near you, nearest first. Many also travel further for a small travel charge.")}
         </p>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        {/* Location */}
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-white p-3 shadow-sm sm:p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 text-lg" aria-hidden="true">
+              📍
+            </span>
+            <div className="min-w-0 flex-1">
+              {resolvingDefault ? (
+                <p className="text-sm text-slate-500">{t("Finding your location...")}</p>
+              ) : hasLocation ? (
+                <>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t("Showing Pandit Ji near")}</p>
+                  <p className="truncate font-semibold text-slate-800">{locationLabel}</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-slate-800">{t("Set your location to see Pandit Ji near you")}</p>
+                  <p className="text-xs text-slate-500">{t("Showing all Pandit Ji for now.")}</p>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPickerOpen((open) => !open)}
+              disabled={resolvingDefault}
+              className="interactive-button rounded-full bg-maroon px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
+            >
+              {hasLocation ? t("Change") : t("Set location")}
+            </button>
+          </div>
+
+          {pickerOpen ? (
+            <LocationChooser
+              canUseAddresses={isAuthenticated && user?.role === "user"}
+              hasLocation={hasLocation}
+              onChoose={setLocation}
+              onClose={() => setPickerOpen(false)}
+            />
+          ) : null}
+
+          {hasLocation && freeKm != null ? (
+            <p className="mt-3 border-t border-amber-50 pt-3 text-xs text-slate-500">
+              {t("No travel charge within {free} km. Pandit Ji who travel come up to {max} km for a small charge.", { free: freeKm, max: maxKm })}
+            </p>
+          ) : null}
+        </div>
+
+        {/* Name + sort */}
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <label className="block">
             <span className="sr-only">{t("Search by name")}</span>
-            <input
-              type="search"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              placeholder={t("Search by name")}
-              className={inputClass}
-            />
-          </label>
-          <label className="block">
-            <span className="sr-only">{t("PIN code")}</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ""))}
-              placeholder={t("PIN code")}
-              disabled={resolvingDefault}
-              className={inputClass}
-            />
+            <input type="search" value={nameInput} onChange={(e) => setNameInput(e.target.value)} placeholder={t("Search by name")} className={inputClass} />
           </label>
           <label className="block">
             <span className="sr-only">{t("Sort by")}</span>
             <select
               value={sort}
-              onChange={(e) => updateParams({ sort: e.target.value === "recommended" ? "" : e.target.value })}
+              onChange={(e) => updateParams({ sort: e.target.value === sortOptions[0].value ? "" : e.target.value })}
               className={inputClass}
             >
-              {SORT_OPTIONS.map((option) => (
+              {sortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {t(option.label)}
                 </option>
@@ -230,94 +271,173 @@ export default function PanditsListPage() {
           </label>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          {!loading && !error ? (
-            <span className="font-semibold text-slate-700">{t("{count} Pandit Ji found", { count: total })}</span>
-          ) : null}
-          {showingDefaultPin ? (
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-maroon">
-              {t("Near your address PIN code {pin}", { pin: defaultPincode })}
-              <button type="button" onClick={showAllPincodes} className="ml-2 underline hover:text-saffron">
-                {t("Show all")}
-              </button>
-            </span>
-          ) : null}
-          {hasFilters ? (
-            <button type="button" onClick={clearFilters} className="ml-auto font-semibold text-saffron hover:text-maroon">
-              {t("Clear filters")}
-            </button>
-          ) : null}
-        </div>
+        {!firstLoad && !error ? (
+          <p className="mt-4 text-sm font-semibold text-slate-700">
+            {hasLocation
+              ? t("{count} Pandit Ji within {max} km", { count: total, max: maxKm ?? 100 })
+              : t("{count} Pandit Ji found", { count: total })}
+          </p>
+        ) : null}
 
-        <div className="mt-5">
-          {loading ? (
+        <div className="mt-4">
+          {firstLoad ? (
             <Loader variant="card" count={4} />
           ) : error ? (
             <div className="p-4 text-center text-sm text-red-500">
               {t("Error loading pandits:")} {error}
             </div>
-          ) : items.length === 0 ? (
+          ) : list.items.length === 0 ? (
             <div className="rounded-[1.25rem] border border-dashed border-amber-200 bg-white p-8 text-center">
-              <p className="text-sm text-slate-500">{t("No Pandit Ji found for these filters.")}</p>
-              {pincode ? (
+              <p className="text-sm text-slate-500">
+                {hasLocation ? t("No Pandit Ji serve this location yet.") : t("No Pandit Ji found for these filters.")}
+              </p>
+              {hasLocation ? (
                 <button
                   type="button"
-                  onClick={showAllPincodes}
+                  onClick={() => setLocation(null)}
                   className="interactive-button mt-3 rounded-full bg-saffron px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500"
                 >
-                  {t("Show Pandit Ji from all PIN codes")}
+                  {t("Show all Pandit Ji")}
                 </button>
               ) : null}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {items.map((p) => (
-                <PanditCard key={p.id} p={p} onView={handleView} onSelect={handleSelect} />
-              ))}
+              {rows.map((row) =>
+                row.heading ? (
+                  <div key={`h-${row.heading}`} className="col-span-full mt-2 first:mt-0">
+                    <h2 className="font-serif text-lg font-semibold text-maroon">{t(GROUP_HEADINGS[row.heading].title)}</h2>
+                    <p className="text-xs text-slate-500">{t(GROUP_HEADINGS[row.heading].note, { km: freeKm ?? 10 })}</p>
+                  </div>
+                ) : (
+                  <PanditCard key={row.pandit.id} p={row.pandit} onView={handleView} onSelect={handleSelect} />
+                ),
+              )}
+              <div className="col-span-full">
+                <InfiniteScrollSentinel hasMore={list.hasMore} loading={list.loading} count={list.items.length} onLoadMore={list.loadMore} />
+              </div>
             </div>
           )}
         </div>
-
-        {!loading && !error && totalPages > 1 ? (
-          <nav aria-label={t("Pagination")} className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => goToPage(page - 1)}
-              disabled={page <= 1}
-              className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-maroon hover:text-maroon disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {t("Previous")}
-            </button>
-            {pageWindow(page, totalPages).map((n) =>
-              typeof n === "string" ? (
-                <span key={n} className="px-1 text-slate-400">…</span>
-              ) : (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => goToPage(n)}
-                  aria-current={n === page ? "page" : undefined}
-                  className={`h-9 min-w-9 rounded-full px-3 text-sm font-semibold ${
-                    n === page
-                      ? "bg-maroon text-white"
-                      : "border border-amber-200 bg-white text-slate-700 hover:border-maroon hover:text-maroon"
-                  }`}
-                >
-                  {n}
-                </button>
-              ),
-            )}
-            <button
-              type="button"
-              onClick={() => goToPage(page + 1)}
-              disabled={page >= totalPages}
-              className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-maroon hover:text-maroon disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {t("Next")}
-            </button>
-          </nav>
-        ) : null}
       </div>
     </section>
+  );
+}
+
+/** Saved address / current location / PIN code chooser under the location bar. */
+function LocationChooser({ canUseAddresses, hasLocation, onChoose, onClose }) {
+  const [addresses, setAddresses] = useState([]);
+  const [pinInput, setPinInput] = useState("");
+  const [locating, setLocating] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!canUseAddresses) return;
+    listMyAddresses()
+      .then((data) => setAddresses(Array.isArray(data?.items) ? data.items : []))
+      .catch(() => setAddresses([]));
+  }, [canUseAddresses]);
+
+  function useCurrentLocation() {
+    if (!navigator.geolocation) {
+      setMessage(t("Your browser can't share its location. Please enter a PIN code."));
+      return;
+    }
+    setLocating(true);
+    setMessage("");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        onChoose({
+          lat: roundCoord(position.coords.latitude),
+          lng: roundCoord(position.coords.longitude),
+          label: t("Your current location"),
+        });
+      },
+      () => {
+        setLocating(false);
+        setMessage(t("Couldn't get your location. Please allow location access, or enter a PIN code."));
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  }
+
+  function choosePin(event) {
+    event.preventDefault();
+    if (!/^[1-9][0-9]{5}$/.test(pinInput)) {
+      setMessage(t("Please enter a valid 6-digit PIN code."));
+      return;
+    }
+    onChoose({ pincode: pinInput, label: `PIN ${pinInput}` });
+  }
+
+  return (
+    <div className="mt-3 space-y-3 border-t border-amber-50 pt-3">
+      {addresses.length > 0 ? (
+        <div>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">{t("Your saved addresses")}</p>
+          <div className="flex flex-wrap gap-2">
+            {addresses.map((address) => {
+              const params = addressLocationParams(address);
+              return (
+                <button
+                  key={address.id}
+                  type="button"
+                  onClick={() =>
+                    onChoose({
+                      ...(params.lat !== undefined ? { lat: params.lat, lng: params.lng } : { pincode: params.pincode }),
+                      label: [address.label, address.city].filter(Boolean).join(", "),
+                    })
+                  }
+                  className="interactive-button rounded-full border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-100"
+                >
+                  {address.label}
+                  <span className="ml-1 font-normal text-slate-500">
+                    {address.city} {address.pincode}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={useCurrentLocation}
+          disabled={locating}
+          className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-maroon hover:bg-amber-50 disabled:opacity-60"
+        >
+          {locating ? t("Locating...") : t("📍 Use my current location")}
+        </button>
+        <span className="text-xs text-slate-400">{t("or")}</span>
+        <form onSubmit={choosePin} className="flex items-center gap-2">
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            value={pinInput}
+            onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ""))}
+            placeholder={t("PIN code")}
+            className="w-28 rounded-full border border-amber-200 px-3 py-2 text-xs outline-none focus:border-maroon"
+          />
+          <button type="submit" className="interactive-button rounded-full bg-saffron px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500">
+            {t("Go")}
+          </button>
+        </form>
+        <span className="ml-auto flex gap-3 text-xs">
+          {hasLocation ? (
+            <button type="button" onClick={() => onChoose(null)} className="font-semibold text-slate-500 underline hover:text-maroon">
+              {t("Show all Pandit Ji")}
+            </button>
+          ) : null}
+          <button type="button" onClick={onClose} className="font-semibold text-slate-500 hover:text-maroon">
+            {t("Cancel")}
+          </button>
+        </span>
+      </div>
+      {message ? <p className="text-xs text-rose-600">{message}</p> : null}
+    </div>
   );
 }

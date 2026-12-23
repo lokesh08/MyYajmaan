@@ -15,7 +15,16 @@ from app_settings import (
     get_setting,
 )
 
+import geo
+
 router = APIRouter(prefix="/settings", tags=["public-settings"])
+
+
+@router.get("/travel")
+async def get_public_travel_settings():
+    """Travel-charge bands, so the booking screens can explain the charge."""
+    config = geo.get_travel_config()
+    return {**config, "max_km": geo.max_reach_km(config)}
 
 
 @router.get("/booking")

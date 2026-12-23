@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 import {
   addMyAddress,
@@ -13,8 +13,10 @@ import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { t } from "../../i18n";
 
+const LocationPicker = lazy(() => import("../../components/LocationPicker"));
+
 const LABEL_SUGGESTIONS = ["Home", "Office", "Other"];
-const EMPTY_FORM = { label: "", addressLine: "", state: "", city: "", pincode: "" };
+const EMPTY_FORM = { label: "", addressLine: "", state: "", city: "", pincode: "", pinPoint: null };
 
 const inputClass =
   "w-full rounded-xl border border-amber-200 px-3 py-2 text-sm outline-none focus:border-maroon focus:ring-2 focus:ring-amber-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
@@ -49,6 +51,11 @@ function AddressFormModal({ open, onClose, address, onSaved }) {
         state: address.state || "",
         city: address.city || "",
         pincode: address.pincode || "",
+        // Keep the existing pin unless the user moves or removes it.
+        pinPoint:
+          address.latitude != null && address.longitude != null
+            ? { lat: Number(address.latitude), lng: Number(address.longitude) }
+            : null,
       });
     } else {
       setLabelEditable(false);
@@ -95,6 +102,8 @@ function AddressFormModal({ open, onClose, address, onSaved }) {
         state: form.state.trim(),
         city: form.city.trim(),
         pincode: form.pincode.trim(),
+        latitude: form.pinPoint?.lat ?? null,
+        longitude: form.pinPoint?.lng ?? null,
       };
       if (isEdit) {
         await updateMyAddress(address.id, payload);
@@ -198,6 +207,18 @@ function AddressFormModal({ open, onClose, address, onSaved }) {
           <span className={labelClass}>{t("Pincode *")}</span>
           <input value={form.pincode} onChange={(e) => updateField("pincode", e.target.value)} title={t("Pincode")} className={inputClass} />
         </label>
+
+        <div>
+          <span className={labelClass}>{t("Exact location on map")}</span>
+          <p className="mb-2 text-xs text-slate-500">
+            {t("Optional, but recommended: Pandit Ji distance and travel charges are measured from this pin. Without it we use your PIN code area.")}
+          </p>
+          {open ? (
+            <Suspense fallback={<p className="text-xs text-slate-400">{t("Loading map...")}</p>}>
+              <LocationPicker value={form.pinPoint} onChange={(point) => updateField("pinPoint", point)} height={220} />
+            </Suspense>
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-6 flex justify-end gap-2">

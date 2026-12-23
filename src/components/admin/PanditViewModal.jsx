@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import Modal from "../Modal";
 import { getPanditDetail } from "../../services/adminApi";
+import PanditLocationEditor from "./PanditLocationEditor";
 import { panditPlaceholderImage } from "../../constants/visualAssets";
 
 const AADHAR_STATUS_LABELS = {
@@ -107,6 +108,12 @@ export default function PanditViewModal({ panditId, open, onClose }) {
               <p className="font-medium text-slate-700">{pandit.created_by_admin_id ? "Admin bulk upload" : "Self-registration"}</p>
             </div>
           </div>
+
+          <PanditLocationEditor
+            key={pandit.id}
+            pandit={pandit}
+            onSaved={(saved) => setDetail((current) => (current ? { ...current, pandit: { ...current.pandit, ...saved } } : current))}
+          />
 
           <div className="rounded-xl border border-amber-100 bg-amber-50/40 px-4 py-3">
             <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Aadhaar Verification</p>

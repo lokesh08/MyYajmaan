@@ -15,6 +15,8 @@ export default function usePagedList(fetchPage, { pageSize = 20, enabled = true,
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Everything else the last page response carried (total, location...).
+  const [meta, setMeta] = useState(null);
 
   const itemsRef = useRef(items);
   const loadingRef = useRef(false);
@@ -44,9 +46,21 @@ export default function usePagedList(fetchPage, { pageSize = 20, enabled = true,
           setItems(next);
           setHasMore(more);
           setLoaded(true);
+          if (data && typeof data === "object") {
+            const { items: _items, ...rest } = data;
+            setMeta(rest);
+          }
         })
         .catch((error) => {
-          if (generation === generationRef.current) errorRef.current?.(error);
+          if (generation !== generationRef.current) return;
+          if (error?.isCanceled || error?.name === "CanceledError") return;
+          if (reset) {
+            itemsRef.current = [];
+            hasMoreRef.current = false;
+            setItems([]);
+            setHasMore(false);
+          }
+          errorRef.current?.(error);
         })
         .finally(() => {
           if (generation !== generationRef.current) return;
@@ -84,5 +98,5 @@ export default function usePagedList(fetchPage, { pageSize = 20, enabled = true,
     [],
   );
 
-  return { items, hasMore, loading, loaded, loadMore, reload, removeItem };
+  return { items, hasMore, loading, loaded, meta, loadMore, reload, removeItem };
 }

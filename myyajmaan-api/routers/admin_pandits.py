@@ -12,9 +12,10 @@ import openpyxl
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from openpyxl.styles import Alignment, Font, PatternFill
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 import aadhar_crypto
+import geo
 from app_settings import SKIP_AADHAR_SETTING_KEY, get_setting
 from audit import write_audit_log
 from db import convert_record_image_fields, convert_records_image_fields, service_supabase
@@ -340,6 +341,23 @@ async def download_bulk_upload_template(
     )
 
 
+@router.get("/geo-search")
+async def search_map_places(
+    q: str = Query(..., min_length=3, max_length=200),
+    current_user: dict = Depends(require_admin_roles()),
+):
+    """
+    "Find on map" for the Pandit Ji location picker: an address, area or
+    PIN code -> a few candidate points (OpenStreetMap). Admin then drags
+    the pin to the exact house. Declared before /{pandit_id}.
+    """
+    try:
+        return {"items": geo.search_places(q)}
+    except Exception:
+        logger.warning("Map search failed for %r", q, exc_info=True)
+        raise HTTPException(status_code=503, detail="Map search is unavailable right now. Please drop the pin by hand.")
+
+
 @router.get("/{pandit_id}")
 async def get_pandit_detail(
     pandit_id: str,
@@ -481,6 +499,15 @@ async def approve_pandit(
     # One-time joining bonus (first approval only -- see signup_rewards.py).
     bonus_paid = grant_pandit_joining_bonus(pandit)
 
+    # Now listed publicly: make sure their PIN centre is cached, so the
+    # distance-based Find Pandit Ji page can place them before admin
+    # drops an exact pin.
+    if pandit.get("pin") and geo.as_point(pandit.get("latitude"), pandit.get("longitude")) is None:
+        try:
+            geo.resolve_pincode(pandit.get("pin"))
+        except Exception:
+            logger.warning("Could not look up PIN for pandit %s", pandit_id, exc_info=True)
+
     if pandit.get("user_id"):
         message = "Your Pandit Ji profile has been approved. You're now live and can receive bookings."
         if bonus_paid:
@@ -596,6 +623,68 @@ async def skip_aadhar_verification(
     )
 
     return {"message": "Aadhaar verification skipped. This Pandit Ji can now upload their photo and bank details."}
+
+
+class PanditLocationIn(BaseModel):
+    # Both or neither: clearing the pin falls back to the PIN-code centre.
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    travels_outstation: bool
+
+    @model_validator(mode="after")
+    def both_or_neither(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Latitude and longitude must be given together.")
+        if self.latitude is not None and geo.as_point(self.latitude, self.longitude) is None:
+            raise ValueError("Please drop the pin on the Pandit Ji's actual location.")
+        return self
+
+
+@router.patch("/{pandit_id}/location")
+async def update_pandit_location(
+    pandit_id: str,
+    payload: PanditLocationIn,
+    current_user: dict = Depends(require_admin_roles()),
+):
+    """
+    Admin's map pin for where this Pandit Ji lives (distance to every
+    yajmaan is measured from here) and whether they travel beyond the
+    free radius. Without a pin, their registered PIN code's centre is
+    used as an approximation.
+    """
+    client = _client()
+    pandit = _get_pandit_or_404(client, pandit_id)
+
+    has_pin = payload.latitude is not None
+    columns = {
+        "latitude": round(payload.latitude, 6) if has_pin else None,
+        "longitude": round(payload.longitude, 6) if has_pin else None,
+        "travels_outstation": payload.travels_outstation,
+        "location_confirmed_at": datetime.now(timezone.utc).isoformat() if has_pin else None,
+        "location_confirmed_by": current_user["id"] if has_pin else None,
+    }
+    client.table("pandits").update(columns).eq("id", pandit_id).execute()
+
+    if not has_pin and pandit.get("pin"):
+        try:
+            geo.resolve_pincode(pandit.get("pin"))
+        except Exception:
+            logger.warning("Could not look up PIN for pandit %s", pandit_id, exc_info=True)
+
+    write_audit_log(
+        action="ADMIN_PANDIT_LOCATION_UPDATED",
+        actor_id=str(current_user["id"]),
+        entity="pandits",
+        entity_id=pandit_id,
+        # The pin itself stays out of the audit trail (it's a home).
+        payload={
+            "pandit_name": pandit.get("display_name") or pandit.get("name"),
+            "pin_set": has_pin,
+            "travels_outstation": payload.travels_outstation,
+        },
+    )
+
+    return {"message": "Location and travel preference saved.", **columns}
 
 
 class PanditAccountStatusIn(BaseModel):

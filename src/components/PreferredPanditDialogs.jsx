@@ -1,5 +1,6 @@
 import Modal from "./Modal";
 import { formatFestivalDate } from "./FestivalDateWarning";
+import { formatDistance } from "../utils/travel";
 import { t } from "../i18n";
 
 // Popups for a booking started from a Pandit Ji's own page (the
@@ -10,26 +11,30 @@ const primaryButton =
 const secondaryButton =
   "interactive-button min-h-[44px] rounded-full border border-amber-200 px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-amber-50";
 
-// Address step: the chosen address isn't in the Pandit Ji's PIN code.
-//   onUseAddress(address) -> switch to one of the saved addresses that is
-//   onAddAddress          -> open "Add a new address" with their PIN filled in
+// Address step: the Pandit Ji doesn't travel to the chosen address.
+//   travel                -> the server's quote for that address (distance)
+//   onUseAddress(address) -> switch to a saved address they do serve
+//   onAddAddress          -> open "Add a new address"
 //   onChooseAnother       -> just close and pick another address
 //   onChangePandit        -> go on with this address, pick a Pandit Ji later
-export function PanditPincodeWarning({ open, pandit, address, matchingAddresses = [], onUseAddress, onAddAddress, onChooseAnother, onChangePandit }) {
+export function PanditDistanceWarning({ open, pandit, travel, matchingAddresses = [], onUseAddress, onAddAddress, onChooseAnother, onChangePandit }) {
   if (!pandit) return null;
+  const distance = formatDistance(travel?.distance_km);
   return (
     <Modal open={open} onClose={onChooseAnother} title={t("Pandit Ji not available at this address")} size="sm">
       <div className="space-y-4">
         <p className="text-sm text-slate-700">
-          {address?.pincode
-            ? t("{name} doesn't serve PIN code {pin}.", { name: pandit.name, pin: address.pincode })
-            : t("{name} doesn't serve your selected address.", { name: pandit.name })}{" "}
-          {t("Choose an address in PIN code {pin} where {name} serves, or continue with this address and select a different Pandit Ji later.", { pin: pandit.pin, name: pandit.name })}
+          {travel?.status === "unknown"
+            ? t("{name}'s location isn't confirmed yet, so they can't be booked for this address.", { name: pandit.name })
+            : distance
+              ? t("This address is {distance} away, and {name} doesn't travel that far.", { distance, name: pandit.name })
+              : t("{name} doesn't travel to your selected address.", { name: pandit.name })}{" "}
+          {t("Choose an address {name} can reach, or continue with this address and select a different Pandit Ji later.", { name: pandit.name })}
         </p>
 
         {matchingAddresses.length > 0 ? (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase text-amber-700">{t("Your addresses in PIN code {pin}", { pin: pandit.pin })}</p>
+            <p className="text-xs font-semibold uppercase text-amber-700">{t("Your addresses {name} can reach", { name: pandit.name })}</p>
             {matchingAddresses.map((addr) => (
               <button
                 key={addr.id}
@@ -46,7 +51,7 @@ export function PanditPincodeWarning({ open, pandit, address, matchingAddresses 
 
         <div className="flex flex-col gap-2">
           <button type="button" onClick={onAddAddress} className={primaryButton}>
-            {t("Add a new address in PIN code {pin}", { pin: pandit.pin })}
+            {t("Add a new address")}
           </button>
           <button type="button" onClick={onChooseAnother} className={secondaryButton}>
             {t("Choose another saved address")}

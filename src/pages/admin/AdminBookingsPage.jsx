@@ -287,6 +287,12 @@ function BookingDetailModal({ bookingId, open, onClose, onReassign }) {
               {Number(booking.platform_fee || 0) > 0 && (
                 <DetailField label="Platform Fee" value={`Rs. ${Number(booking.platform_fee).toFixed(2)}`} />
               )}
+              {Number(booking.travel_charge || 0) > 0 && (
+                <DetailField
+                  label="Travel Charge"
+                  value={`Rs. ${Number(booking.travel_charge).toFixed(2)}${booking.travel_distance_km != null ? ` (${Math.round(Number(booking.travel_distance_km))} km)` : ""}`}
+                />
+              )}
               {Number(booking.cashback_applied || 0) > 0 && (
                 <DetailField label="Cashback Applied" value={`Rs. ${Number(booking.cashback_applied).toFixed(2)}`} />
               )}

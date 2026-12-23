@@ -118,6 +118,21 @@ export function updatePanditAccountStatus(panditId, status, reason) {
 
 // --- Global settings ---
 
+// Pandit Ji map pin (null lat/lng = use their PIN code area) + whether
+// they travel beyond the free radius.
+export function updatePanditLocation(panditId, { latitude, longitude, travelsOutstation }) {
+  return patch(`/admin/pandits/${panditId}/location`, {
+    latitude: latitude ?? null,
+    longitude: longitude ?? null,
+    travels_outstation: Boolean(travelsOutstation),
+  });
+}
+
+// "Find on map" for the pin picker: [{ latitude, longitude, label }].
+export function searchMapPlaces(query) {
+  return get("/admin/pandits/geo-search", { params: { q: query } });
+}
+
 export function getPanditRegistrationSettings() {
   return get("/admin/settings/pandit-registration");
 }
@@ -144,6 +159,15 @@ export function updatePricingSettings({ premiumPackageFee, gstPercentage, platfo
     gst_percentage: gstPercentage,
     platform_fee: platformFee,
   });
+}
+
+// Travel-charge distance bands: { free_km, bands: [{ up_to_km, charge }] }.
+export function getTravelChargeSettings() {
+  return get("/admin/settings/travel");
+}
+
+export function updateTravelChargeSettings({ freeKm, bands }) {
+  return put("/admin/settings/travel", { free_km: freeKm, bands });
 }
 
 export function getInvoiceSettings() {
@@ -498,10 +522,11 @@ export function listPanditEarnings({ status = "pending", page = 1, pageSize = 20
   return get("/admin/wallet/pandit-earnings", { params: { status, page, page_size: pageSize } });
 }
 
-export function releasePanditEarning(bookingId, { amount, adminNotes } = {}) {
+export function releasePanditEarning(bookingId, { amount, adminNotes, travelShare } = {}) {
   return post(`/admin/wallet/pandit-earnings/${bookingId}/release`, {
     amount: amount || undefined,
     admin_notes: adminNotes || undefined,
+    travel_share: travelShare ?? undefined,
   });
 }
 

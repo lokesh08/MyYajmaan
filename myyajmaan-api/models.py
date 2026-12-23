@@ -23,8 +23,13 @@ class PanditOut(BaseModel):
     city: Optional[str] = None
     state: Optional[str] = None
     pin: Optional[str] = None  # registered PIN code -- the "Find Pandit Ji" page filters on it
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    # Coordinates are deliberately NOT part of the public shape: admin pins
+    # a Pandit Ji's home, so only the distance from the yajmaan is shared
+    # (see `travel`).
+    travels_outstation: Optional[bool] = None
+    # Distance/travel-charge result for the yajmaan's location, when one
+    # was given -- see geo.travel_quote().
+    travel: Optional[dict] = None
     verification_status: Optional[str] = None
     is_active: Optional[bool] = None
     avatar_url: Optional[str] = None  # raw avatar field from DB (if present)
@@ -37,6 +42,10 @@ class PanditBrowseOut(BaseModel):
     total: int
     page: int
     page_size: int
+    # Set when results are ordered by distance from a yajmaan location:
+    # where that location came from ("coords" | "pincode") and the travel
+    # bands in force, so the page can explain the charges.
+    location: Optional[dict] = None
 
 
 class BookingIn(BaseModel):
@@ -75,6 +84,10 @@ class BookingIn(BaseModel):
     # separate from `amount` (the full payable total incl. GST/platform/
     # premium fees) -- see invoicing.py. Drives both invoices' amounts.
     pandit_fee_amount: Optional[float] = None
+    # Travel charge the customer saw at checkout. The server re-computes
+    # it from the Pandit Ji's and the address's locations and refuses the
+    # booking if the customer would be under-charged (see bookings.py).
+    travel_charge: Optional[float] = 0
 
 class BookingOut(BaseModel):
     id: str
@@ -84,6 +97,8 @@ class BookingOut(BaseModel):
     booking_date: Optional[date_type] = None
     timeslot: Optional[str] = None
     amount: Optional[float] = None
+    travel_charge: Optional[float] = None
+    travel_distance_km: Optional[float] = None
     status: Optional[str] = None
     notes: Optional[str] = None
     created_at: Optional[datetime] = None

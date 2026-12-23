@@ -1,20 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import BookingStepper, { PACKAGE_STEPS } from '../components/BookingStepper';
 import BookingFrame from '../components/BookingFrame';
 import Modal from '../components/Modal';
 import ThemeDialog from '../components/ThemeDialog';
 import ThemeNotice from '../components/ThemeNotice';
-import { PanditPincodeWarning } from '../components/PreferredPanditDialogs';
+import { PanditDistanceWarning } from '../components/PreferredPanditDialogs';
 import { getBookingDraft, saveBookingDraft } from '../utils/bookingFlowStorage';
 import { BOOKING_PATHS, isPackagePuja, nextStepLabel, nextStepPath, resolveBookingData, stepNumber } from '../utils/bookingSteps';
 import { useAuth } from '../context/AuthContext';
 import { addMyAddress, listCities, listMyAddresses } from '../services/clientApi';
 import { showError, showSuccess } from '../utils/toaster';
-import { samePincode } from '../utils/panditAvailability';
+import { getPanditTravelQuote } from '../services/pandits';
+import { addressLocationParams, formatDistance, isBookable, travelCharge } from '../utils/travel';
 import { t } from "../i18n";
 
-const emptyNewAddress = { label: '', address_line: '', state: '', city: '', pincode: '' };
+const LocationPicker = lazy(() => import('../components/LocationPicker'));
+
+const emptyNewAddress = { label: '', address_line: '', state: '', city: '', pincode: '', pinPoint: null };
 
 export default function BookAddress() {
   const { state } = useLocation();
@@ -52,14 +55,33 @@ export default function BookAddress() {
   const [cities, setCities] = useState([]);
   const [savingAddress, setSavingAddress] = useState(false);
 
-  // Booked from a Pandit Ji's page: they only serve their own PIN code,
-  // so an address outside it gets a popup -- on landing (for the
-  // pre-selected address) and again on Next. `pinWarning.fromNext`
-  // means "Keep this address" should carry straight on to Date & Time.
+  // Booked from a Pandit Ji's page: each saved address gets that Pandit
+  // Ji's distance/travel quote from the server. An address they don't
+  // travel to gets a popup -- on landing (for the pre-selected address)
+  // and again on Next. `pinWarning.fromNext` means "Keep this address"
+  // should carry straight on to Date & Time.
   const [preferredPandit, setPreferredPandit] = useState(() => preserved?.preferredPandit || null);
   const [pinWarning, setPinWarning] = useState(null);
+  const [quotes, setQuotes] = useState({}); // address id -> travel quote
   const panditPin = preferredPandit?.pin || '';
-  const servesAddress = (addr) => !panditPin || samePincode(addr?.pincode, panditPin);
+  // Not quoted yet (or the quote failed) -> no warning; the server checks
+  // again when the booking is made.
+  const servesAddress = (addr) => !preferredPandit || isBookable(quotes[addr?.id]);
+
+  function quoteAddresses(addresses) {
+    if (!preferredPandit?.id || addresses.length === 0) return Promise.resolve({});
+    return Promise.all(
+      addresses.map((addr) =>
+        getPanditTravelQuote(preferredPandit.id, addressLocationParams(addr))
+          .then((data) => [addr.id, data?.travel])
+          .catch(() => [addr.id, undefined]),
+      ),
+    ).then((pairs) => {
+      const next = Object.fromEntries(pairs.filter(([, travel]) => travel));
+      setQuotes((current) => ({ ...current, ...next }));
+      return next;
+    });
+  }
 
   function loadAddresses() {
     setLoadingAddresses(true);
@@ -78,11 +100,12 @@ export default function BookAddress() {
   }
 
   useEffect(() => {
-    loadAddresses().then((addresses) => {
+    loadAddresses().then(async (addresses) => {
       const preselected = addresses.find((a) => a.id === selectedAddressId);
       const defaultAddress = preselected || addresses.find((a) => a.is_default) || addresses[0];
       if (defaultAddress) setSelectedAddressId(defaultAddress.id);
-      if (defaultAddress && !servesAddress(defaultAddress)) setPinWarning({ fromNext: false });
+      const fresh = await quoteAddresses(addresses);
+      if (defaultAddress && fresh[defaultAddress.id] && !isBookable(fresh[defaultAddress.id])) setPinWarning({ fromNext: false });
     });
     listCities()
       .then((data) => setCities(Array.isArray(data) ? data : []))
@@ -109,7 +132,7 @@ export default function BookAddress() {
     );
   }
 
-  const matchingAddresses = panditPin ? savedAddresses.filter((a) => samePincode(a.pincode, panditPin)) : [];
+  const matchingAddresses = preferredPandit ? savedAddresses.filter((a) => quotes[a.id] && isBookable(quotes[a.id])) : [];
   const selectedSaved = savedAddresses.find((a) => a.id === selectedAddressId);
 
   function selectMatchingAddress(addr) {
@@ -148,18 +171,20 @@ export default function BookAddress() {
 
     setSavingAddress(true);
     try {
-      const result = await addMyAddress(newAddress);
+      const { pinPoint, ...fields } = newAddress;
+      const result = await addMyAddress({
+        ...fields,
+        latitude: pinPoint?.lat ?? null,
+        longitude: pinPoint?.lng ?? null,
+      });
       showSuccess(t("Address saved."));
       setAddModalOpen(false);
       setNewAddress(emptyNewAddress);
       const addresses = await loadAddresses();
-      const created = result?.address;
-      if (created) {
-        setSelectedAddressId(created.id);
-      } else {
-        const latest = addresses[0];
-        if (latest) setSelectedAddressId(latest.id);
-      }
+      const created = result?.address || addresses[0];
+      if (created) setSelectedAddressId(created.id);
+      const fresh = await quoteAddresses(addresses);
+      if (created && fresh[created.id] && !isBookable(fresh[created.id])) setPinWarning({ fromNext: false });
     } catch (error) {
       showError(error?.data?.detail?.message || error?.message || t("Could not save this address. Please try again."));
     } finally {
@@ -167,7 +192,7 @@ export default function BookAddress() {
     }
   }
 
-  function handleNext({ skipPanditCheck = false } = {}) {
+  async function handleNext({ skipPanditCheck = false } = {}) {
     if (!contact.name || !contact.phone) {
       setNotice(t("Please enter your name and mobile number before continuing."));
       return;
@@ -188,6 +213,10 @@ export default function BookAddress() {
         state: selected.state,
         pin: selected.pincode,
         savedAddressId: selected.id,
+        // Distance to each Pandit Ji is measured from here (see
+        // SelectPandit / the API's travel quote).
+        latitude: selected.latitude ?? null,
+        longitude: selected.longitude ?? null,
       };
     } else {
       if (!fallbackForm.address || !fallbackForm.city || !fallbackForm.pin) {
@@ -197,9 +226,17 @@ export default function BookAddress() {
       bookingAddress = { ...contact, note, ...fallbackForm };
     }
 
-    if (!skipPanditCheck && panditPin && !samePincode(bookingAddress.pin, panditPin)) {
-      setPinWarning({ fromNext: true });
-      return;
+    if (!skipPanditCheck && preferredPandit?.id) {
+      let quote = bookingAddress.savedAddressId ? quotes[bookingAddress.savedAddressId] : undefined;
+      if (!quote) {
+        quote = await getPanditTravelQuote(preferredPandit.id, addressLocationParams({ pincode: bookingAddress.pin }))
+          .then((data) => data?.travel)
+          .catch(() => undefined);
+      }
+      if (quote && !isBookable(quote)) {
+        setPinWarning({ fromNext: true, quote });
+        return;
+      }
     }
 
     // Merged into the draft, so a date/slot picked earlier (user came
@@ -227,7 +264,7 @@ export default function BookAddress() {
       {preferredPandit && (
         <p className="mt-1 text-sm text-slate-600">
           {t("Pandit Ji:")}{' '}<strong>{preferredPandit.name}</strong>
-          {panditPin ? <span className="text-slate-500"> · {t("serves PIN code {pin}", { pin: panditPin })}</span> : null}
+          {preferredPandit.city ? <span className="text-slate-500"> · {t("based in {city}", { city: preferredPandit.city })}</span> : null}
         </p>
       )}
 
@@ -265,18 +302,16 @@ export default function BookAddress() {
                     <span className="block font-semibold text-maroon">{t(addr.label)}{addr.is_default ? t(" (Default)") : ''}</span>
                     <span className="mt-1 block text-slate-600">{addr.address_line}</span>
                     <span className="block text-slate-500">{addr.city}, {addr.state} - {addr.pincode}</span>
-                    {panditPin && servesAddress(addr) ? (
-                      <span className="mt-1 block text-xs font-semibold text-emerald-700">✓ {t("{name} serves here", { name: preferredPandit.name })}</span>
-                    ) : null}
+                    <AddressTravelNote pandit={preferredPandit} travel={quotes[addr.id]} />
                   </span>
                 </label>
               ))}
             </div>
           )}
 
-          {panditPin && selectedSaved && !servesAddress(selectedSaved) && (
+          {preferredPandit && selectedSaved && !servesAddress(selectedSaved) && (
             <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              {t("{name} doesn't serve PIN code {pin}.", { name: preferredPandit.name, pin: selectedSaved.pincode })}{' '}
+              {t("{name} doesn't travel to this address.", { name: preferredPandit.name })}{' '}
               <button type="button" onClick={() => setPinWarning({ fromNext: false })} className="font-semibold text-maroon underline">
                 {t("See options")}
               </button>
@@ -372,6 +407,18 @@ export default function BookAddress() {
             placeholder={t("Pin code")}
             className="rounded-xl border border-amber-100 px-3 py-2 text-sm outline-none focus:border-maroon"
           />
+          <div>
+            <p className="mb-1 text-xs font-semibold text-slate-600">
+              {t("Pin the exact location")} <span className="font-normal text-slate-400">{t("(recommended -- gives the right distance to Pandit Ji)")}</span>
+            </p>
+            <Suspense fallback={<p className="text-xs text-slate-400">{t("Loading map...")}</p>}>
+              <LocationPicker
+                value={newAddress.pinPoint}
+                onChange={(point) => setNewAddress((prev) => ({ ...prev, pinPoint: point }))}
+                height={200}
+              />
+            </Suspense>
+          </div>
 
           <div className="mt-2 flex gap-3">
             <button
@@ -392,10 +439,10 @@ export default function BookAddress() {
         </form>
       </Modal>
 
-      <PanditPincodeWarning
+      <PanditDistanceWarning
         open={Boolean(pinWarning)}
         pandit={preferredPandit}
-        address={selectedSaved || (fallbackForm.pin ? { pincode: fallbackForm.pin } : null)}
+        travel={pinWarning?.quote || (selectedSaved ? quotes[selectedSaved.id] : undefined)}
         matchingAddresses={matchingAddresses}
         onUseAddress={selectMatchingAddress}
         onAddAddress={addAddressInPanditPin}
@@ -411,4 +458,21 @@ export default function BookAddress() {
       />
     </BookingFrame>
   );
+}
+
+// Under each saved address when booking a specific Pandit Ji: can they
+// come here, and at what travel charge?
+function AddressTravelNote({ pandit, travel }) {
+  if (!pandit || !travel) return null;
+  const distance = formatDistance(travel.distance_km);
+  if (travel.status === 'nearby') {
+    return <span className="mt-1 block text-xs font-semibold text-emerald-700">✓ {t("{name} serves here · {distance} · no travel charge", { name: pandit.name, distance })}</span>;
+  }
+  if (travel.status === 'travel') {
+    return <span className="mt-1 block text-xs font-semibold text-sky-700">✓ {t("{name} travels here · {distance} · +₹{charge} travel", { name: pandit.name, distance, charge: travelCharge(travel) })}</span>;
+  }
+  if (travel.status === 'not_travelling' || travel.status === 'out_of_range') {
+    return <span className="mt-1 block text-xs font-semibold text-rose-600">✗ {t("{name} doesn't travel here ({distance})", { name: pandit.name, distance })}</span>;
+  }
+  return null;
 }

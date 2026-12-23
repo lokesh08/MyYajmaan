@@ -4,6 +4,7 @@ from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+import geo
 from audit import write_audit_log
 from db import (
     create_supabase_client_for_key,
@@ -165,6 +166,52 @@ def _fetch_approved_pandits(supabase) -> List[dict]:
     return _extract_data_or_raise(resp, single=False)
 
 
+def _resolve_user_point(lat: Optional[float], lng: Optional[float], pincode: Optional[str]):
+    """
+    (point, source) for the yajmaan location a request names: exact
+    coordinates win; else the PIN code's centre. Coordinates arrive
+    rounded by the frontend (~100 m) -- enough for distance bands.
+    """
+    point = geo.as_point(lat, lng) if lat is not None and lng is not None else None
+    if point:
+        return point, "coords"
+    point = geo.resolve_pincode(pincode) if pincode else None
+    if point:
+        return point, "pincode"
+    return None, None
+
+
+def _attach_travel(data: List[dict], user_point, config: dict) -> List[dict]:
+    """
+    Adds rec["travel"] for every Pandit Ji and drops those beyond the
+    last travel band -- they're never shown, bookable or not.
+    """
+    pin_points = geo.bulk_pincode_points(rec.get("pin") for rec in data if not geo.as_point(rec.get("latitude"), rec.get("longitude")))
+    kept = []
+    for rec in data:
+        rec["travel"] = geo.quote_for_pandit(rec, user_point, pin_points, config)
+        if rec["travel"]["status"] != geo.OUT_OF_RANGE:
+            kept.append(rec)
+    return kept
+
+
+# Display order when results follow a yajmaan location: bookable first,
+# then "won't travel this far", then "location not confirmed yet".
+_TRAVEL_GROUP = {geo.NEARBY: 0, geo.TRAVEL: 0, geo.NO_USER_LOCATION: 0, geo.NOT_TRAVELLING: 1, geo.UNKNOWN: 2}
+
+
+def _distance_sort_key(rec: dict):
+    travel = rec.get("travel") or {}
+    distance = travel.get("distance_km")
+    return (_TRAVEL_GROUP.get(travel.get("status"), 3), distance if distance is not None else float("inf"))
+
+
+def _strip_private(rec: dict):
+    # Never send a Pandit Ji's home coordinates to the public.
+    rec.pop("latitude", None)
+    rec.pop("longitude", None)
+
+
 @router.get("", response_model=List[PanditOut])
 def list_pandits(
     limit: int = 50,
@@ -173,6 +220,9 @@ def list_pandits(
     date: Optional[str] = None,
     timeslot: Optional[str] = None,
     puja_id: Optional[str] = None,
+    lat: Optional[float] = Query(None, ge=-90, le=90),
+    lng: Optional[float] = Query(None, ge=-180, le=180),
+    pincode: Optional[str] = None,
 ):
     supabase = _anon_client()
     data = _fetch_approved_pandits(supabase)
@@ -207,6 +257,15 @@ def list_pandits(
         # they offer, or nothing shown if they haven't added any yet.
         _attach_starting_prices(data, prices_by_pandit)
 
+    # Booking flow's Pandit step passes the chosen address's location:
+    # each Pandit Ji gets their distance/travel charge, those beyond the
+    # last band are dropped, and bookable ones come first, nearest first.
+    if lat is not None or lng is not None or pincode:
+        user_point, _source = _resolve_user_point(lat, lng, pincode)
+        if user_point:
+            data = _attach_travel(data, user_point, geo.get_travel_config())
+            data.sort(key=_distance_sort_key)
+
     data = data[offset : offset + limit]
 
     # Convert avatar/image/portrait fields to public URLs
@@ -214,6 +273,7 @@ def list_pandits(
 
     for rec in data:
         _apply_avatar_fallback(rec)
+        _strip_private(rec)
 
     return data
 
@@ -227,15 +287,24 @@ def browse_pandits(
     page_size: int = Query(12, ge=1, le=48),
     name: Optional[str] = None,
     pincode: Optional[str] = None,
+    lat: Optional[float] = Query(None, ge=-90, le=90),
+    lng: Optional[float] = Query(None, ge=-180, le=180),
     sort: str = "recommended",
 ):
     """
-    The yajmaan-facing "Find Pandit Ji" page: every approved Pandit Ji,
-    filtered by name / PIN code, optionally sorted by their cheapest
-    puja price, one page at a time with the total for the pager.
+    The yajmaan-facing "Find Pandit Ji" page, one page at a time.
+
+    With a yajmaan location (lat/lng, or a 6-digit PIN code's centre):
+    nearest first -- bookable Pandit Ji (within the free radius, or
+    travelling for a charge), then those who don't travel that far
+    (shown, not bookable), then those whose location isn't known yet.
+    Anyone beyond the last travel band is left out.
+
+    Without one: everyone, oldest approved first ("recommended").
+    A partial PIN (not 6 digits) still works as the old prefix filter.
     Declared before /{pandit_id} so "browse" isn't read as an id.
     """
-    if sort not in BROWSE_SORTS:
+    if sort not in BROWSE_SORTS + ("distance",):
         raise HTTPException(status_code=422, detail=f"sort must be one of: {', '.join(BROWSE_SORTS)}")
 
     supabase = _anon_client()
@@ -255,12 +324,29 @@ def browse_pandits(
     # Prefix match, so a partly typed PIN ("3050") already narrows the
     # list and a full 6-digit one is an exact match.
     pin_q = "".join((pincode or "").split())
-    if pin_q:
+    user_point, location_source = _resolve_user_point(lat, lng, pin_q if geo.clean_pincode(pin_q) else None)
+    if pin_q and not user_point:
         data = [rec for rec in data if str(rec.get("pin") or "").replace(" ", "").startswith(pin_q)]
 
     _attach_starting_prices(data, _resolve_pandit_prices(supabase, [rec["id"] for rec in data]))
 
-    if sort in ("price_asc", "price_desc"):
+    location = None
+    if user_point:
+        config = geo.get_travel_config()
+        data = _attach_travel(data, user_point, config)
+        location = {"source": location_source, "free_km": config["free_km"], "max_km": geo.max_reach_km(config), "bands": config["bands"]}
+        if sort in ("price_asc", "price_desc"):
+            # Price order inside each availability group; groups keep
+            # their order (bookable, won't travel, unknown).
+            def price_key(rec):
+                price = rec.get("starting_price")
+                if price is None:
+                    return (_TRAVEL_GROUP.get(rec["travel"]["status"], 3), 1, 0)
+                return (_TRAVEL_GROUP.get(rec["travel"]["status"], 3), 0, -price if sort == "price_desc" else price)
+            data.sort(key=price_key)
+        else:
+            data.sort(key=_distance_sort_key)
+    elif sort in ("price_asc", "price_desc"):
         # Pandit Ji who haven't added any puja yet have no price -- they
         # go last either way. sorted() is stable, so equal prices keep
         # the default (oldest approved first) order.
@@ -276,8 +362,9 @@ def browse_pandits(
     convert_records_image_fields(items, fields=["avatar_url", "image", "portrait_url"])
     for rec in items:
         _apply_avatar_fallback(rec)
+        _strip_private(rec)
 
-    return {"items": items, "total": total, "page": page, "page_size": page_size}
+    return {"items": items, "total": total, "page": page, "page_size": page_size, "location": location}
 
 
 @router.get("/{pandit_id}", response_model=PanditOut)
@@ -311,6 +398,47 @@ def get_pandit(
     )
 
     return data
+
+
+@router.get("/{pandit_id}/travel")
+def get_pandit_travel_quote(
+    pandit_id: str,
+    lat: Optional[float] = Query(None, ge=-90, le=90),
+    lng: Optional[float] = Query(None, ge=-180, le=180),
+    pincode: Optional[str] = None,
+):
+    """
+    Distance and travel charge from one Pandit Ji to one yajmaan location
+    -- used when a booking starts from that Pandit Ji's page and the
+    address is chosen. Only the distance is returned, never coordinates.
+    """
+    supabase = _anon_client()
+    resp = (
+        supabase.table("pandits")
+        .select("id, pin, latitude, longitude, travels_outstation")
+        .eq("id", pandit_id)
+        .eq("is_active", True)
+        .eq("verification_status", "approved")
+        .limit(1)
+        .execute()
+    )
+    rows = _extract_data_or_raise(resp, single=False)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Pandit Ji not found.")
+    pandit = rows[0]
+
+    config = geo.get_travel_config()
+    user_point, source = _resolve_user_point(lat, lng, pincode)
+    pin_points = geo.bulk_pincode_points([pandit.get("pin")])
+    quote = geo.quote_for_pandit(pandit, user_point, pin_points, config)
+    return {
+        "pandit_id": pandit_id,
+        "travels_outstation": bool(pandit.get("travels_outstation", True)),
+        "travel": quote,
+        "location_source": source,
+        "free_km": config["free_km"],
+        "max_km": geo.max_reach_km(config),
+    }
 
 
 @router.get("/{pandit_id}/pujas", response_model=List[PujaOut])

@@ -44,7 +44,7 @@ _CACHEABLE = [
         r"^/coupons$",
         r"^/reviews/published$",
         r"^/cms/[^/]+$",
-        r"^/settings/(booking|pricing|social-links)$",
+        r"^/settings/(booking|pricing|social-links|travel)$",
         r"^/muhrat/next$",
         r"^/referral/rewards$",
         r"^/cities$",
