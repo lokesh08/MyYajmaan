@@ -251,7 +251,8 @@ async def list_pandit_earnings(
     client = _client()
     query = client.table("bookings").select(
         "id, client_id, pandit_id, catalog_puja_id, notes, amount, pandit_fee_amount, refund_amount, "
-        "booking_date, date, updated_at, pandit_payout_released_at, pandit_payout_released_by, pandit_payout_amount",
+        "booking_date, date, updated_at, pandit_payout_released_at, pandit_payout_released_by, pandit_payout_amount, "
+        "travel_charge, travel_distance_km, pandit_travel_payout",
         count="exact",
     ).eq("status", "completed")
     if status_filter == "pending":
@@ -310,6 +311,9 @@ class ReleaseEarningIn(BaseModel):
     # after a complaint) needs a note explaining the deduction.
     amount: Optional[float] = Field(default=None, gt=0)
     admin_notes: Optional[str] = Field(default=None, max_length=500)
+    # Part of the customer's travel charge passed on to the Pandit Ji
+    # (the charge itself is collected by MyYajmaan). 0..travel_charge.
+    travel_share: Optional[float] = Field(default=None, ge=0)
 
 
 @router.post("/pandit-earnings/{booking_id}/release")
@@ -322,7 +326,7 @@ async def release_pandit_earning(
 
     resp = (
         client.table("bookings")
-        .select("id, pandit_id, status, amount, pandit_fee_amount, pandit_payout_released_at")
+        .select("id, pandit_id, status, amount, pandit_fee_amount, travel_charge, pandit_payout_released_at")
         .eq("id", booking_id)
         .limit(1)
         .execute()
@@ -357,6 +361,15 @@ async def release_pandit_earning(
     if fee > 0 and amount < fee and not notes:
         raise HTTPException(status_code=400, detail="Please add a note explaining why less than the full fee is being paid.")
 
+    travel_charge = round(float(booking.get("travel_charge") or 0), 2)
+    travel_share = round(float(payload.travel_share or 0), 2)
+    if travel_share > travel_charge:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Travel share cannot be more than the Rs. {travel_charge:.2f} travel charge on this booking.",
+        )
+    total_credit = round(amount + travel_share, 2)
+
     # Claim the booking first (only succeeds while still unreleased), so
     # two admins clicking at once can't credit the same fee twice.
     claim_resp = (
@@ -366,6 +379,7 @@ async def release_pandit_earning(
                 "pandit_payout_released_at": datetime.now(timezone.utc).isoformat(),
                 "pandit_payout_released_by": current_user["id"],
                 "pandit_payout_amount": amount,
+                "pandit_travel_payout": travel_share if travel_charge > 0 else None,
             }
         )
         .eq("id", booking_id)
@@ -379,14 +393,14 @@ async def release_pandit_earning(
 
     new_balance = credit_wallet(
         user_id=pandit_user_id,
-        amount=amount,
+        amount=total_credit,
         reason="pandit_booking_earning",
         reference_type="bookings",
         reference_id=booking_id,
     )
     if new_balance is None:
         client.table("bookings").update(
-            {"pandit_payout_released_at": None, "pandit_payout_released_by": None, "pandit_payout_amount": None}
+            {"pandit_payout_released_at": None, "pandit_payout_released_by": None, "pandit_payout_amount": None, "pandit_travel_payout": None}
         ).eq("id", booking_id).execute()
         raise HTTPException(status_code=500, detail="Could not credit the Pandit Ji's wallet. Please try again.")
 
@@ -395,21 +409,23 @@ async def release_pandit_earning(
         actor_id=str(current_user["id"]),
         entity="bookings",
         entity_id=booking_id,
-        payload={"amount": amount, "pandit_fee_amount": fee, "admin_notes": notes},
+        payload={"amount": amount, "travel_share": travel_share, "travel_charge": travel_charge, "pandit_fee_amount": fee, "admin_notes": notes},
     )
 
     await notify_user(
         user_id=pandit_user_id,
         type="EARNING_RELEASED",
         title="Puja earning added to your wallet",
-        message=f"Rs. {amount:.2f} for a completed puja has been added to your wallet."
+        message=f"Rs. {total_credit:.2f} for a completed puja"
+        + (f" (incl. Rs. {travel_share:.2f} travel)" if travel_share > 0 else "")
+        + " has been added to your wallet."
         + (f" Note: {notes}" if notes else "")
         + " You can now move it to your bank account.",
         link="/pandit/wallet",
         metadata={"booking_id": booking_id},
     )
 
-    return {"message": f"Rs. {amount:.2f} added to the Pandit Ji's wallet.", "booking_id": booking_id, "balance_after": new_balance}
+    return {"message": f"Rs. {total_credit:.2f} added to the Pandit Ji's wallet.", "booking_id": booking_id, "balance_after": new_balance}
 
 
 @router.get("/withdrawals")

@@ -1,6 +1,8 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
+
+import geo
 from typing import List, Any
 from auth import api_error, get_bearer_token
 from db import create_supabase_client_for_key, service_supabase, SUPABASE_ANON_KEY
@@ -46,6 +48,82 @@ def _extract_data_or_raise(resp: Any, single: bool = False):
     return data or []
 
 
+# Rupee tolerance when comparing the travel charge shown at checkout with
+# the server's own figure.
+TRAVEL_CHARGE_TOLERANCE = 0.5
+
+
+def _booking_travel(user_id: str, payload: BookingIn) -> dict:
+    """
+    Server-side distance and travel charge for this booking, from the
+    Pandit Ji's location (pin, else PIN centre) and the booking address
+    (the customer's saved address pin, else its PIN centre).
+
+    Raises when the Pandit Ji can't serve this address (doesn't travel
+    this far, beyond the last band, or their location isn't known), or
+    when checkout showed a lower charge than applies -- e.g. admin
+    changed the bands mid-checkout. If the *address* can't be located at
+    all, the booking goes ahead with no charge: our missing data must
+    not block the customer.
+    """
+    if service_supabase is None:
+        return {"travel_distance_km": None, "travel_charge": 0}
+
+    pandit_resp = (
+        service_supabase.table("pandits")
+        .select("id, pin, latitude, longitude, travels_outstation")
+        .eq("id", payload.pandit_id)
+        .limit(1)
+        .execute()
+    )
+    pandit_rows = getattr(pandit_resp, "data", None) or []
+    if not pandit_rows:
+        raise HTTPException(status_code=400, detail=api_error("PANDIT_NOT_FOUND", "This Pandit Ji is no longer available."))
+    pandit = pandit_rows[0]
+
+    address = None
+    if payload.address_id:
+        address_resp = (
+            service_supabase.table("client_addresses")
+            .select("latitude, longitude, pincode")
+            .eq("id", payload.address_id)
+            .eq("client_id", user_id)
+            .limit(1)
+            .execute()
+        )
+        address_rows = getattr(address_resp, "data", None) or []
+        address = address_rows[0] if address_rows else None
+    if address is None:
+        address = {"pincode": payload.address_pincode}
+
+    user_point = geo.address_point(address)
+    if not user_point:
+        return {"travel_distance_km": None, "travel_charge": 0}
+
+    quote = geo.quote_for_pandit(pandit, user_point, geo.bulk_pincode_points([pandit.get("pin")]), geo.get_travel_config())
+    if not quote["bookable"]:
+        messages = {
+            geo.NOT_TRAVELLING: "This Pandit Ji doesn't travel to this address. Please choose another Pandit Ji.",
+            geo.OUT_OF_RANGE: "This Pandit Ji is too far from this address. Please choose another Pandit Ji.",
+            geo.UNKNOWN: "This Pandit Ji's location isn't confirmed yet. Please choose another Pandit Ji.",
+        }
+        raise HTTPException(
+            status_code=400,
+            detail=api_error("PANDIT_NOT_SERVING_ADDRESS", messages.get(quote["status"], "This Pandit Ji can't serve this address.")),
+        )
+
+    shown = float(payload.travel_charge or 0)
+    if shown + TRAVEL_CHARGE_TOLERANCE < quote["charge"]:
+        raise HTTPException(
+            status_code=409,
+            detail=api_error(
+                "TRAVEL_CHARGE_CHANGED",
+                f"The travel charge for this address is Rs. {quote['charge']:.0f}. Please review the updated total and pay again.",
+            ),
+        )
+    return {"travel_distance_km": quote["distance_km"], "travel_charge": quote["charge"]}
+
+
 @router.post("", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
 async def create_booking(
     payload: BookingIn,
@@ -53,6 +131,10 @@ async def create_booking(
     token: str = Depends(get_bearer_token),
 ):
     supabase = _client_for_token(token)
+
+    # Before the payment is spent: can this Pandit Ji serve this address,
+    # and was the right travel charge shown?
+    travel = _booking_travel(user["id"], payload)
 
     # A booking must be backed by a real, verified payment for exactly
     # this amount -- not just whatever payment_ref/amount the client
@@ -117,6 +199,8 @@ async def create_booking(
         "premium_fee": payload.premium_fee or 0,
         "gst_amount": payload.gst_amount or 0,
         "platform_fee": payload.platform_fee or 0,
+        "travel_distance_km": travel["travel_distance_km"],
+        "travel_charge": travel["travel_charge"],
         # Original and current Pandit Ji fee both start equal at booking
         # time. `original_pandit_fee_amount` never changes afterward (the
         # customer's invoice always uses it); `pandit_fee_amount` is

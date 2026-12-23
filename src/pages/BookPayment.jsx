@@ -10,6 +10,8 @@ import { payWithRazorpay } from '../services/razorpay';
 import { createBooking } from '../services/bookings';
 import { validateCoupon } from '../services/coupons';
 import { getBookingDraft, saveBookingDraft } from '../utils/bookingFlowStorage';
+import { getPanditTravelQuote } from '../services/pandits';
+import { addressLocationParams, formatDistance, isBookable, priceBreakdown, travelCharge } from '../utils/travel';
 import { t } from "../i18n";
 
 const PAYMENT_METHOD = 'razorpay';
@@ -30,6 +32,8 @@ export default function BookPayment() {
   const preserved = state?.date ? state : draft;
 
   const { date, slot, puja, pandit, address } = preserved || {};
+  // Travel quote from the Pandit step; refreshed right before paying.
+  const [travel, setTravel] = useState(() => pandit?.travel);
 
   const controllerRef = useRef(null);
 
@@ -75,17 +79,22 @@ export default function BookPayment() {
   const panditPrice = Number(pandit.price) || 0;
   const isPremium = puja?.tier === 'premium';
   const premiumFee = isPremium ? Number(pricing.premium_package_fee) || 0 : 0;
-  const subtotal = panditPrice + premiumFee;
   const discount = coupon?.discount || 0;
-  const discountedSubtotal = Math.max(0, subtotal - discount);
   const gstPercent = Number(pricing.gst_percentage) || 0;
   const platformFee = Number(pricing.platform_fee) || 0;
-  // GST applies only to MyYajmaan's own platform fee, never to the
-  // Pandit Ji's service -- that's treated as out of scope for this tax
-  // line entirely, not just discounted. See invoicing.py for how this
-  // same split carries through to the actual tax invoice.
-  const gstAmount = Math.round((platformFee * gstPercent) / 100 * 100) / 100;
-  const payableAmount = Math.round((discountedSubtotal + gstAmount + platformFee) * 100) / 100;
+  const travelFee = travelCharge(travel);
+  // GST applies only to what MyYajmaan itself charges -- the platform fee
+  // and the travel charge -- never to the Pandit Ji's service. Coupons
+  // reduce the puja price only, never the travel charge. See
+  // invoicing.py for how this split carries through to the tax invoice.
+  const { subtotal, gstAmount, payableAmount } = priceBreakdown({
+    panditPrice,
+    premiumFee,
+    discount,
+    platformFee,
+    gstPercent,
+    travelCharge: travelFee,
+  });
 
     async function handleApplyCoupon(explicitCode) {
       const code = (explicitCode ?? couponCode).trim();
@@ -133,6 +142,34 @@ export default function BookPayment() {
 
     setLoading(true);
     try {
+      // Re-check the travel charge before taking money: admin may have
+      // changed the bands, or the draft may be stale. The server checks
+      // again when the booking is saved.
+      const location = addressLocationParams({ latitude: address?.latitude, longitude: address?.longitude, pincode: address?.pin });
+      if (location.pincode || location.lat !== undefined) {
+        const latest = await getPanditTravelQuote(pandit.id, location, { signal: controller.signal })
+          .then((data) => data?.travel)
+          .catch(() => undefined);
+        if (latest && !isBookable(latest)) {
+          setDialog({
+            open: true,
+            title: t("Pandit Ji not available at this address"),
+            message: t("{name} can't come to this address. Please go back and choose another Pandit Ji.", { name: pandit.name }),
+          });
+          return;
+        }
+        if (latest && travelCharge(latest) !== travelFee) {
+          setTravel(latest);
+          saveBookingDraft({ pandit: { ...pandit, travel: latest } });
+          setDialog({
+            open: true,
+            title: t("Travel charge updated"),
+            message: t("The travel charge for this address is now ₹{charge}. Please review the new total and pay again.", { charge: travelCharge(latest) }),
+          });
+          return;
+        }
+      }
+
       // Razorpay is the only payment method: the order is created and
       // the signature verified server-side (routers/payments.py); this
       // resolves only once the payment is genuinely verified.
@@ -167,6 +204,7 @@ export default function BookPayment() {
           premiumFee,
           gstAmount,
           platformFee,
+          travelCharge: travelFee,
           panditFeeAmount: panditPrice,
         },
         { signal: controller.signal }
@@ -317,9 +355,22 @@ export default function BookPayment() {
                 <span>-₹{discount.toFixed(2)}</span>
               </div>
             )}
+            {travelFee > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600">
+                  {t("Travel charge")}
+                  {travel?.distance_km != null ? <span className="ml-1 text-xs text-slate-400">({formatDistance(travel.distance_km)})</span> : null}
+                </span>
+                <span className="font-medium text-slate-800">₹{travelFee.toFixed(2)}</span>
+              </div>
+            )}
             {gstAmount > 0 && (
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">{t("GST ({percent}%) on platform fee", { percent: gstPercent })}</span>
+                <span className="text-slate-600">
+                  {travelFee > 0
+                    ? t("GST ({percent}%) on platform fee & travel", { percent: gstPercent })
+                    : t("GST ({percent}%) on platform fee", { percent: gstPercent })}
+                </span>
                 <span className="font-medium text-slate-800">₹{gstAmount.toFixed(2)}</span>
               </div>
             )}

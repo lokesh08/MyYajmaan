@@ -16,6 +16,7 @@ import {
   updateSocialLinksSettings,
 } from "../../services/adminApi";
 import { showError, showSuccess } from "../../utils/toaster";
+import TravelChargeSettings from "../../components/admin/TravelChargeSettings";
 import { formatRoleLabel } from "../../utils/roleLabels";
 
 export default function AdminSettingsPage() {
@@ -432,7 +433,7 @@ export default function AdminSettingsPage() {
                   disabled={savingPricing}
                   className="w-full rounded-xl border border-amber-200 px-3 py-2 text-sm outline-none focus:border-maroon focus:ring-2 focus:ring-amber-100 disabled:opacity-60"
                 />
-                <span className="mt-1 block text-xs text-slate-400">Charged on the Platform Fee only, not on the puja price.</span>
+                <span className="mt-1 block text-xs text-slate-400">Charged on the Platform Fee and any Travel Charge, not on the puja price.</span>
               </label>
 
               <label className="block">
@@ -461,6 +462,8 @@ export default function AdminSettingsPage() {
           </form>
         )}
       </div>
+
+      <TravelChargeSettings />
 
       <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
         <h2 className="font-serif text-lg font-semibold text-maroon">Invoice / GST Details</h2>

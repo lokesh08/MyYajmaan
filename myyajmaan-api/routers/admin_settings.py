@@ -27,6 +27,7 @@ from app_settings import (
     get_setting,
     set_setting,
 )
+import geo
 from audit import write_audit_log
 from permissions import require_admin_roles
 from routers.auth import ACCESS_COOKIE, supabase_password_login
@@ -294,6 +295,50 @@ async def update_invoice_settings(
     )
 
     return {"message": "Settings updated.", **payload.model_dump()}
+
+
+@router.get("/travel")
+async def get_travel_settings(current_user: dict = Depends(require_admin_roles())):
+    return geo.get_travel_config()
+
+
+class TravelBandIn(BaseModel):
+    up_to_km: float = Field(gt=0, le=geo.MAX_SUPPORTED_KM)
+    charge: float = Field(ge=0, le=100000)
+
+
+class TravelSettingsIn(BaseModel):
+    free_km: float = Field(ge=0, le=geo.MAX_SUPPORTED_KM)
+    bands: list[TravelBandIn] = Field(default_factory=list, max_length=10)
+
+
+@router.put("/travel")
+async def update_travel_settings(
+    payload: TravelSettingsIn,
+    current_user: dict = Depends(require_admin_roles()),
+):
+    """
+    Distance bands for Pandit Ji travel: free up to `free_km`, then a flat
+    charge per band; nobody is shown beyond the last band's distance.
+    Applies to new searches and bookings only -- existing bookings keep
+    the charge they were made with.
+    """
+    try:
+        config = geo.validate_travel_config(payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    set_setting(geo.TRAVEL_BANDS_KEY, config, current_user["id"])
+
+    write_audit_log(
+        action="ADMIN_SETTINGS_UPDATED",
+        actor_id=str(current_user["id"]),
+        entity="app_settings",
+        entity_id=geo.TRAVEL_BANDS_KEY,
+        payload=config,
+    )
+
+    return {"message": "Travel charges updated.", **config}
 
 
 SOCIAL_LINK_KEYS = {

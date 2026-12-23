@@ -152,8 +152,17 @@ def build_customer_invoice_snapshot(
         - (booking.get("coupon_discount") or 0)
     )
     platform_fee = _round2(booking.get("platform_fee"))
+    # Travel charge is collected by MyYajmaan like the platform fee, so
+    # it's taxed the same way; never reduced by a coupon.
+    travel_charge = _round2(booking.get("travel_charge"))
     gst_amount = _round2(booking.get("gst_amount"))
     gst_percentage = company["gst_percentage"]
+    # Stored gst_amount covers both taxed lines; split it for display.
+    if travel_charge > 0 and platform_fee + travel_charge > 0:
+        platform_tax = _round2(gst_amount * platform_fee / (platform_fee + travel_charge))
+        travel_tax = _round2(gst_amount - platform_tax)
+    else:
+        platform_tax, travel_tax = gst_amount, 0.0
 
     if supply["type"] == "CGST_SGST":
         half_rate = gst_percentage / 2
@@ -164,7 +173,7 @@ def build_customer_invoice_snapshot(
         cgst = sgst = 0.0
         igst = gst_amount
 
-    grand_total = _round2(pandit_fee_line + platform_fee + gst_amount)
+    grand_total = _round2(pandit_fee_line + platform_fee + travel_charge + gst_amount)
     booking_amount = _round2(booking.get("amount"))
     if abs(grand_total - booking_amount) > 0.5:
         logger.warning(
@@ -214,13 +223,22 @@ def build_customer_invoice_snapshot(
                     "sac_code": company["sac_code"],
                     "taxable_value": platform_fee,
                     "tax_rate": gst_percentage,
-                    "tax_amount": gst_amount,
+                    "tax_amount": platform_tax,
                     "note": None,
                 } if platform_fee > 0 else None,
+                {
+                    "description": "Travel Charge"
+                    + (f" ({float(booking['travel_distance_km']):.0f} km)" if booking.get("travel_distance_km") else ""),
+                    "sac_code": company["sac_code"],
+                    "taxable_value": travel_charge,
+                    "tax_rate": gst_percentage,
+                    "tax_amount": travel_tax,
+                    "note": None,
+                } if travel_charge > 0 else None,
             ] if item is not None
         ],
         "totals": {
-            "taxable_value": _round2(pandit_fee_line + platform_fee),
+            "taxable_value": _round2(pandit_fee_line + platform_fee + travel_charge),
             "cgst": cgst,
             "sgst": sgst,
             "igst": igst,

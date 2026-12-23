@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import TravelBadge from "./TravelBadge";
+import { isBookable } from "../utils/travel";
 import { withAbortGet } from "../api";
 import { Loader } from "./common";
 import { panditPlaceholderImage } from "../constants/visualAssets";
@@ -15,8 +17,11 @@ import { t } from "../i18n";
  *  - onSelect: (pandit) => void
  */
 export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
+  // With a yajmaan location the server says whether this Pandit Ji can
+  // reach them; unreachable ones stay visible but can't be booked.
+  const bookable = isBookable(p.travel);
   return (
-    <div className="h-full rounded-[1.25rem] border border-amber-200 bg-white p-4 shadow-card-sm">
+    <div className={`h-full rounded-[1.25rem] border bg-white p-4 shadow-card-sm ${bookable ? "border-amber-200" : "border-slate-200 opacity-80"}`}>
       <div className="flex items-center gap-4">
         <img loading="lazy" decoding="async"
           src={optimizedImage(p.image || p.avatar_url || panditPlaceholderImage)}
@@ -32,6 +37,7 @@ export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
             <div>
               <p className="font-semibold text-slate-900">{p.name}</p>
               <p className="text-sm text-slate-500">{[[p.city, p.pin].filter(Boolean).join(" "), p.languages?.join(", ") || t("Hindi, English")].filter(Boolean).join(" · ")}</p>
+              <TravelBadge travel={p.travel} className="mt-1.5" />
             </div>
             <div className="text-right">
               {p.starting_price ? (
@@ -42,7 +48,13 @@ export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
           </div>
           <div className="mt-3 flex gap-2">
             <button onClick={() => onView(p)} className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-maroon hover:text-maroon">{t("View")}</button>
-            <button onClick={() => onSelect(p)} className="interactive-button ml-auto rounded-full bg-saffron px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-500">{t("Book")}</button>
+            {bookable ? (
+              <button onClick={() => onSelect(p)} className="interactive-button ml-auto rounded-full bg-saffron px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-500">{t("Book")}</button>
+            ) : (
+              <span className="ml-auto rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500" title={t("This Pandit Ji can't come to your location.")}>
+                {t("Not available at your location")}
+              </span>
+            )}
           </div>
         </div>
       </div>

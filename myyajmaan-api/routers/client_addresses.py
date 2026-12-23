@@ -1,8 +1,9 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel, Field, model_validator
 
+import geo
 from audit import write_audit_log
 from db import service_supabase
 from permissions import require_roles
@@ -88,7 +89,87 @@ async def get_default_pincode(current_user: dict = Depends(require_roles("user",
     return {"pincode": pincode or None}
 
 
-class AddressIn(BaseModel):
+@router.get("/default-location")
+async def get_default_location(current_user: dict = Depends(require_roles("user", "pandit", "admin"))):
+    """
+    Where the "Find Pandit Ji" page measures distance from for a logged-in
+    visitor: their default saved address (its pin, else its PIN code's
+    centre) or, for a Pandit Ji with no saved address, their own profile
+    location. Coordinates are rounded to ~100 m before they leave here.
+    None when there's nothing to go on -- the page then asks for one.
+    """
+    client = _client()
+    resp = (
+        client.table("client_addresses")
+        .select("id, label, city, pincode, latitude, longitude")
+        .eq("client_id", current_user["id"])
+        .order("is_default", desc=True)
+        .order("created_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    rows = getattr(resp, "data", None) or []
+    if rows:
+        address = rows[0]
+        point = geo.address_point(address)
+        return {
+            "source": "address",
+            "address_id": address["id"],
+            "label": address.get("label"),
+            "city": address.get("city"),
+            "pincode": (address.get("pincode") or "").strip() or None,
+            "latitude": round(point[0], 3) if point else None,
+            "longitude": round(point[1], 3) if point else None,
+        }
+
+    if current_user.get("role") == "pandit":
+        pandit_resp = (
+            client.table("pandits")
+            .select("pin, city, latitude, longitude")
+            .eq("user_id", current_user["id"])
+            .limit(1)
+            .execute()
+        )
+        pandit_rows = getattr(pandit_resp, "data", None) or []
+        if pandit_rows:
+            pandit = pandit_rows[0]
+            point = geo.as_point(pandit.get("latitude"), pandit.get("longitude")) or geo.resolve_pincode(pandit.get("pin"))
+            return {
+                "source": "pandit_profile",
+                "address_id": None,
+                "label": None,
+                "city": pandit.get("city"),
+                "pincode": str(pandit.get("pin") or "").strip() or None,
+                "latitude": round(point[0], 3) if point else None,
+                "longitude": round(point[1], 3) if point else None,
+            }
+
+    return {"source": None, "address_id": None, "label": None, "city": None, "pincode": None, "latitude": None, "longitude": None}
+
+
+class _Coordinates(BaseModel):
+    # Optional pin from "Use my current location" / dragging the map
+    # marker. Both or neither: half a coordinate is meaningless.
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def both_or_neither(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Latitude and longitude must be given together.")
+        return self
+
+
+def _warm_pincode(pincode: str):
+    # Cache the PIN centre now, so distance lists (which only read the
+    # cache) can place this address even without a dropped pin.
+    try:
+        geo.resolve_pincode(pincode)
+    except Exception:
+        pass
+
+
+class AddressIn(_Coordinates):
     label: str = Field(min_length=1, max_length=50)
     address_line: str = Field(min_length=1, max_length=500)
     state: str = Field(min_length=1, max_length=120)
@@ -100,6 +181,7 @@ class AddressIn(BaseModel):
 @router.post("")
 async def add_address(
     payload: AddressIn,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(require_roles("user")),
 ):
     client = _client()
@@ -124,7 +206,10 @@ async def add_address(
         "city": payload.city.strip(),
         "pincode": payload.pincode.strip(),
         "is_default": make_default,
+        "latitude": payload.latitude,
+        "longitude": payload.longitude,
     }
+    background_tasks.add_task(_warm_pincode, columns["pincode"])
 
     resp = client.table("client_addresses").insert(columns).select("*").execute()
     rows = getattr(resp, "data", None) or []
@@ -142,7 +227,7 @@ async def add_address(
     return {"message": "Address added successfully.", "address": rows[0]}
 
 
-class AddressUpdateIn(BaseModel):
+class AddressUpdateIn(_Coordinates):
     label: str = Field(min_length=1, max_length=50)
     address_line: str = Field(min_length=1, max_length=500)
     state: str = Field(min_length=1, max_length=120)
@@ -154,6 +239,7 @@ class AddressUpdateIn(BaseModel):
 async def update_address(
     address_id: str,
     payload: AddressUpdateIn,
+    background_tasks: BackgroundTasks,
     current_user: dict = Depends(require_roles("user")),
 ):
     client = _client()
@@ -165,7 +251,12 @@ async def update_address(
         "state": payload.state.strip(),
         "city": payload.city.strip(),
         "pincode": payload.pincode.strip(),
+        # A changed address without a new pin clears the old pin, so a
+        # stale location never outlives the address it belonged to.
+        "latitude": payload.latitude,
+        "longitude": payload.longitude,
     }
+    background_tasks.add_task(_warm_pincode, columns["pincode"])
     resp = client.table("client_addresses").update(columns).eq("id", address_id).select("*").execute()
     rows = getattr(resp, "data", None) or []
     if not rows:

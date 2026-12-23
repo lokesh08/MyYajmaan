@@ -19,6 +19,7 @@ export async function createBooking(
     premiumFee,
     gstAmount,
     platformFee,
+    travelCharge,
     panditFeeAmount,
   },
   { signal } = {} // optional { signal: AbortSignal }
@@ -62,6 +63,7 @@ export async function createBooking(
     premium_fee: premiumFee || undefined,
     gst_amount: gstAmount || undefined,
     platform_fee: platformFee || undefined,
+    travel_charge: travelCharge || 0,
     // The Pandit Ji's own price at booking time, separate from `amount`
     // (the full payable total) -- see invoicing.py. This is what the
     // customer's invoice always shows, even after a later reassignment.

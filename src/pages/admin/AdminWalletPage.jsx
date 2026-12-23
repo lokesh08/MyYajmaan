@@ -327,6 +327,7 @@ function PanditEarningsTab() {
   const [target, setTarget] = useState(null);
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
+  const [travelShare, setTravelShare] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -347,6 +348,7 @@ function PanditEarningsTab() {
     setTarget(booking);
     setAmount(Number(booking.pandit_fee_amount || 0) > 0 ? String(Number(booking.pandit_fee_amount)) : "");
     setNotes("");
+    setTravelShare("");
   }
 
   async function handleRelease() {
@@ -356,9 +358,19 @@ function PanditEarningsTab() {
       showError("Please enter the amount to pay this Pandit Ji.");
       return;
     }
+    const share = travelShare === "" ? 0 : Number(travelShare);
+    const travelCharge = Number(target.travel_charge || 0);
+    if (!Number.isFinite(share) || share < 0 || share > travelCharge) {
+      showError(`Travel share must be between Rs. 0 and Rs. ${travelCharge.toFixed(2)}.`);
+      return;
+    }
     setActionLoading(true);
     try {
-      const result = await releasePanditEarning(target.id, { amount: value, adminNotes: notes.trim() });
+      const result = await releasePanditEarning(target.id, {
+        amount: value,
+        adminNotes: notes.trim(),
+        travelShare: travelCharge > 0 ? share : undefined,
+      });
       showSuccess(result?.message || "Fee added to the Pandit Ji's wallet.");
       setTarget(null);
       setRefreshKey((k) => k + 1);
@@ -412,6 +424,12 @@ function PanditEarningsTab() {
                   <p className="text-xs text-slate-400">Pandit Ji fee</p>
                   <p className="font-serif text-xl font-semibold text-maroon">{formatCurrency(booking.pandit_fee_amount)}</p>
                   <p className="text-xs text-slate-400">Customer paid {formatCurrency(booking.amount)}</p>
+                  {Number(booking.travel_charge || 0) > 0 && (
+                    <p className="text-xs text-sky-700">
+                      incl. travel {formatCurrency(booking.travel_charge)}
+                      {booking.travel_distance_km != null ? ` (${Math.round(Number(booking.travel_distance_km))} km)` : ""}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -426,7 +444,9 @@ function PanditEarningsTab() {
 
               {booking.pandit_payout_released_at ? (
                 <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">
-                  {formatCurrency(booking.pandit_payout_amount)} added to wallet on {formatDate(booking.pandit_payout_released_at)}
+                  {formatCurrency(Number(booking.pandit_payout_amount || 0) + Number(booking.pandit_travel_payout || 0))} added to wallet on{" "}
+                  {formatDate(booking.pandit_payout_released_at)}
+                  {Number(booking.pandit_travel_payout || 0) > 0 ? ` (incl. ${formatCurrency(booking.pandit_travel_payout)} travel)` : ""}
                 </p>
               ) : (
                 <div className="mt-3">
@@ -473,6 +493,22 @@ function PanditEarningsTab() {
             />
           </label>
           {fee <= 0 && target && <p className="text-xs text-amber-700">No fee was recorded for this older booking — enter the amount to pay.</p>}
+          {Number(target?.travel_charge || 0) > 0 && (
+            <label className="block text-xs font-semibold text-slate-500">
+              Travel share for Pandit Ji (Rs.) — customer paid {formatCurrency(target.travel_charge)} travel
+              <input
+                type="number"
+                min="0"
+                max={Number(target.travel_charge)}
+                step="0.01"
+                value={travelShare}
+                onChange={(e) => setTravelShare(e.target.value)}
+                placeholder="0"
+                className="mt-1 w-full rounded-xl border border-amber-200 px-3 py-2 text-sm font-normal text-slate-700 outline-none focus:border-maroon focus:ring-2 focus:ring-amber-100"
+              />
+              <span className="mt-1 block font-normal text-slate-400">Added on top of the fee; the rest stays with MyYajmaan.</span>
+            </label>
+          )}
           <textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

@@ -417,3 +417,27 @@ def test_full_flow_release_then_withdraw(db, monkeypatch):
     resp = client.post("/pandit/me/wallet/withdraw", json={"amount": 2000}, headers=HEADERS)
     assert resp.status_code == 200, resp.text
     assert db.tables["wallet_withdrawal_requests"][0]["status"] == "pending"
+
+
+def test_release_adds_travel_share_up_to_the_travel_charge(db):
+    db.tables["bookings"] = [_booking(travel_charge=500)]
+    _login(ADMIN)
+
+    too_much = client.post("/admin/wallet/pandit-earnings/booking-1/release", json={"travel_share": 600}, headers=HEADERS)
+    assert too_much.status_code == 400
+    assert _balance(db) == 0
+
+    resp = client.post("/admin/wallet/pandit-earnings/booking-1/release", json={"travel_share": 300}, headers=HEADERS)
+    assert resp.status_code == 200, resp.text
+    assert _balance(db) == 2300
+    booking = db.tables["bookings"][0]
+    assert booking["pandit_payout_amount"] == 2000
+    assert booking["pandit_travel_payout"] == 300
+    assert any("incl. Rs. 300.00 travel" in n["message"] for n in db.notes if n["type"] == "EARNING_RELEASED")
+
+
+def test_release_without_travel_charge_rejects_travel_share(db):
+    _login(ADMIN)
+    resp = client.post("/admin/wallet/pandit-earnings/booking-1/release", json={"travel_share": 100}, headers=HEADERS)
+    assert resp.status_code == 400
+    assert _balance(db) == 0

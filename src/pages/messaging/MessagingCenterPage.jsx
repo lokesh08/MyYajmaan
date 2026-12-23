@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import useMessagingCenter from "../../hooks/useMessagingCenter";
+import usePagedList from "../../hooks/usePagedList";
+import InfiniteScrollSentinel from "../../components/common/InfiniteScrollSentinel";
 import {
   composeMessage,
   deleteDraft,
@@ -38,6 +40,55 @@ function timeAgo(isoString) {
   return new Date(isoString).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function fullDateTime(isoString) {
+  if (!isoString) return "";
+  return new Date(isoString).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * Reading pane: the subject/sender header stays pinned while only the
+ * message body scrolls, so a long message never pushes the context away.
+ */
+function MessageDetail({ avatar, title, meta, when, body, link }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 border-b border-amber-100 bg-gradient-to-r from-amber-50/70 to-white px-5 py-4">
+        <h2 className="font-serif text-xl font-semibold leading-snug text-maroon">{title}</h2>
+        <div className="mt-3 flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 text-xs font-bold text-maroon">
+            {avatar}
+          </span>
+          <div className="min-w-0 text-sm text-slate-500">
+            <p className="truncate">{meta}</p>
+            <p className="text-xs text-slate-400" title={fullDateTime(when)}>
+              {fullDateTime(when)} · {timeAgo(when)}
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="messaging-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+        <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{body}</div>
+        {link && (
+          <a
+            href={link}
+            className="interactive-button mt-5 inline-flex items-center gap-1.5 rounded-full bg-maroon px-4 py-2 text-sm font-semibold text-white shadow-sm"
+          >
+            {t("View details →")}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const FOLDER_PAGE_SIZE = 20;
+
 const EMPTY_COMPOSE = { draftId: null, recipientEmail: "", subject: "", body: "", resolvedRecipient: null };
 
 /**
@@ -49,9 +100,6 @@ const EMPTY_COMPOSE = { draftId: null, recipientEmail: "", subject: "", body: ""
  */
 export default function MessagingCenterPage({ portal }) {
   const [activeTab, setActiveTab] = useState("inbox");
-  const [sentItems, setSentItems] = useState([]);
-  const [draftItems, setDraftItems] = useState([]);
-  const [loadingFolder, setLoadingFolder] = useState(false);
 
   const [selected, setSelected] = useState(null); // { kind: 'inbox-item' | 'sent' | 'draft', data }
   const [composing, setComposing] = useState(false);
@@ -65,27 +113,24 @@ export default function MessagingCenterPage({ portal }) {
 
   const inbox = useMessagingCenter(true);
 
+  // Sent and Drafts load only when their tab is opened, then a chunk at a
+  // time as the list is scrolled (same as the Inbox).
+  const sent = usePagedList(listSentMessages, {
+    pageSize: FOLDER_PAGE_SIZE,
+    enabled: activeTab === "sent",
+    onError: () => showError(t("Could not load Sent messages.")),
+  });
+  const drafts = usePagedList(listDraftMessages, {
+    pageSize: FOLDER_PAGE_SIZE,
+    enabled: activeTab === "drafts",
+    onError: () => showError(t("Could not load Drafts.")),
+  });
+  const listScrollRef = useRef(null);
+
+  // New tab: start its list from the top.
   useEffect(() => {
-    if (activeTab === "sent") loadSent();
-    if (activeTab === "drafts") loadDrafts();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (listScrollRef.current) listScrollRef.current.scrollTop = 0;
   }, [activeTab]);
-
-  function loadSent() {
-    setLoadingFolder(true);
-    listSentMessages({ limit: 50 })
-      .then((data) => setSentItems(data?.items || []))
-      .catch(() => showError(t("Could not load Sent messages.")))
-      .finally(() => setLoadingFolder(false));
-  }
-
-  function loadDrafts() {
-    setLoadingFolder(true);
-    listDraftMessages({ limit: 50 })
-      .then((data) => setDraftItems(data?.items || []))
-      .catch(() => showError(t("Could not load Drafts.")))
-      .finally(() => setLoadingFolder(false));
-  }
 
   function openInboxItem(item) {
     setComposing(false);
@@ -206,8 +251,8 @@ export default function MessagingCenterPage({ portal }) {
       setComposing(false);
       setCompose(EMPTY_COMPOSE);
       setMobileShowDetail(false);
-      if (activeTab === "sent") loadSent();
-      if (activeTab === "drafts") loadDrafts();
+      if (activeTab === "sent") sent.reload();
+      if (activeTab === "drafts") drafts.reload();
     } catch (error) {
       showError(error?.data?.detail?.message || error?.message || t("Could not send this message."));
     } finally {
@@ -241,7 +286,7 @@ export default function MessagingCenterPage({ portal }) {
       setComposing(false);
       setCompose(EMPTY_COMPOSE);
       setMobileShowDetail(false);
-      if (activeTab === "drafts") loadDrafts();
+      if (activeTab === "drafts") drafts.reload();
     } catch (error) {
       showError(error?.data?.detail?.message || error?.message || t("Could not save this draft."));
     } finally {
@@ -254,7 +299,7 @@ export default function MessagingCenterPage({ portal }) {
     try {
       await deleteDraft(deleteTarget.id);
       showSuccess(t("Draft deleted."));
-      setDraftItems((current) => current.filter((item) => item.id !== deleteTarget.id));
+      drafts.removeItem((item) => item.id === deleteTarget.id);
       if (selected?.kind === "draft" && selected.data.id === deleteTarget.id) {
         setSelected(null);
         setComposing(false);
@@ -267,8 +312,10 @@ export default function MessagingCenterPage({ portal }) {
     }
   }
 
-  const listForTab = activeTab === "inbox" ? inbox.items : activeTab === "sent" ? sentItems : draftItems;
-  const listLoading = activeTab === "inbox" ? inbox.loading && inbox.items.length === 0 : loadingFolder;
+  const folder = activeTab === "inbox" ? inbox : activeTab === "sent" ? sent : drafts;
+  const listForTab = folder.items;
+  // First-page spinner only; later chunks show a small loader at the bottom.
+  const listLoading = folder.loading && folder.items.length === 0;
 
   return (
     <div className="space-y-4">
@@ -286,10 +333,12 @@ export default function MessagingCenterPage({ portal }) {
         </button>
       </div>
 
-      <div className="flex overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm" style={{ minHeight: "32rem" }}>
+      {/* Fixed-height panel: the page itself stays put, the message list
+          scrolls inside its own pane and the open message stays in view. */}
+      <div className="flex h-[calc(100dvh-13rem)] min-h-[26rem] overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm">
         {/* List pane */}
-        <div className={`w-full shrink-0 border-r border-amber-100 md:w-80 ${mobileShowDetail ? "hidden md:flex md:flex-col" : "flex flex-col"}`}>
-          <div className="flex border-b border-amber-100">
+        <div className={`min-h-0 w-full shrink-0 border-r border-amber-100 md:w-80 lg:w-96 ${mobileShowDetail ? "hidden md:flex md:flex-col" : "flex flex-col"}`}>
+          <div className="flex shrink-0 border-b border-amber-100 bg-white">
             {TABS.map((tab) => (
               <button
                 key={tab.key}
@@ -310,7 +359,7 @@ export default function MessagingCenterPage({ portal }) {
             ))}
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div ref={listScrollRef} className="messaging-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {listLoading && <p className="py-8 text-center text-sm text-slate-400">{t("Loading...")}</p>}
             {!listLoading && listForTab.length === 0 && (
               <p className="px-4 py-8 text-center text-sm text-slate-400">
@@ -324,8 +373,8 @@ export default function MessagingCenterPage({ portal }) {
                   key={`${item.kind}-${item.id}`}
                   type="button"
                   onClick={() => openInboxItem(item)}
-                  className={`flex w-full items-start gap-3 border-b border-amber-50 px-4 py-3 text-left transition hover:bg-amber-50/60 ${
-                    selected?.kind === "inbox-item" && selected.data.id === item.id ? "bg-amber-50" : ""
+                  className={`flex w-full items-start gap-3 border-b border-l-4 border-amber-50 px-4 py-3 text-left transition hover:bg-amber-50/60 ${
+                    selected?.kind === "inbox-item" && selected.data.id === item.id ? "border-l-maroon bg-amber-50" : "border-l-transparent"
                   }`}
                 >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${item.kind === "message" ? "bg-gradient-to-br from-amber-100 to-orange-100 text-maroon" : "bg-slate-100 text-slate-500"}`}>
@@ -348,8 +397,8 @@ export default function MessagingCenterPage({ portal }) {
                   key={item.id}
                   type="button"
                   onClick={() => openSentItem(item)}
-                  className={`flex w-full flex-col items-start gap-0.5 border-b border-amber-50 px-4 py-3 text-left transition hover:bg-amber-50/60 ${
-                    selected?.kind === "sent" && selected.data.id === item.id ? "bg-amber-50" : ""
+                  className={`flex w-full flex-col items-start gap-0.5 border-b border-l-4 border-amber-50 px-4 py-3 text-left transition hover:bg-amber-50/60 ${
+                    selected?.kind === "sent" && selected.data.id === item.id ? "border-l-maroon bg-amber-50" : "border-l-transparent"
                   }`}
                 >
                   <span className="flex w-full items-center justify-between gap-2">
@@ -364,8 +413,8 @@ export default function MessagingCenterPage({ portal }) {
               listForTab.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex w-full items-start justify-between gap-2 border-b border-amber-50 px-4 py-3 transition hover:bg-amber-50/60 ${
-                    selected?.kind === "draft" && selected.data.id === item.id ? "bg-amber-50" : ""
+                  className={`flex w-full items-start justify-between gap-2 border-b border-l-4 border-amber-50 px-4 py-3 transition hover:bg-amber-50/60 ${
+                    selected?.kind === "draft" && selected.data.id === item.id ? "border-l-maroon bg-amber-50" : "border-l-transparent"
                   }`}
                 >
                   <button type="button" onClick={() => openDraft(item)} className="min-w-0 flex-1 text-left">
@@ -386,17 +435,22 @@ export default function MessagingCenterPage({ portal }) {
                 </div>
               ))}
 
-            {activeTab === "inbox" && inbox.hasMore && !listLoading && (
-              <button type="button" onClick={inbox.loadMore} className="interactive-button w-full py-3 text-center text-xs font-semibold text-maroon hover:bg-amber-50">
-                {t("Load more")}
-              </button>
+            {!listLoading && listForTab.length > 0 && (
+              <InfiniteScrollSentinel
+                key={activeTab}
+                rootRef={listScrollRef}
+                hasMore={folder.hasMore}
+                loading={folder.loading}
+                count={listForTab.length}
+                onLoadMore={folder.loadMore}
+              />
             )}
           </div>
         </div>
 
         {/* Detail / compose pane */}
-        <div className={`min-w-0 flex-1 flex-col ${mobileShowDetail ? "flex" : "hidden md:flex"}`}>
-          <button type="button" onClick={backToList} className="interactive-button flex items-center gap-1.5 border-b border-amber-100 px-4 py-3 text-sm font-semibold text-maroon md:hidden">
+        <div className={`min-h-0 min-w-0 flex-1 flex-col ${mobileShowDetail ? "flex" : "hidden md:flex"}`}>
+          <button type="button" onClick={backToList} className="interactive-button flex shrink-0 items-center gap-1.5 border-b border-amber-100 px-4 py-3 text-sm font-semibold text-maroon md:hidden">
             {t("← Back")}
           </button>
 
@@ -407,32 +461,30 @@ export default function MessagingCenterPage({ portal }) {
           )}
 
           {!composing && selected?.kind === "inbox-item" && (
-            <div className="flex-1 overflow-y-auto p-5">
-              <h2 className="font-serif text-xl font-semibold text-maroon">{t(selected.data.title)}</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {t("From:")}{' '}{selected.data.from_name} · {timeAgo(selected.data.created_at)}
-              </p>
-              <div className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{selected.data.body}</div>
-              {selected.data.link && (
-                <a href={selected.data.link} className="mt-4 inline-block text-sm font-semibold text-maroon hover:underline">
-                  {t("View details →")}
-                </a>
-              )}
-            </div>
+            <MessageDetail
+              key={`inbox-${selected.data.kind}-${selected.data.id}`}
+              avatar={selected.data.kind === "message" ? initials(selected.data.from_name) : "🔔"}
+              title={t(selected.data.title)}
+              meta={<>{t("From:")}{' '}<span className="font-semibold text-slate-700">{selected.data.from_name}</span></>}
+              when={selected.data.created_at}
+              body={selected.data.body}
+              link={selected.data.link}
+            />
           )}
 
           {!composing && selected?.kind === "sent" && (
-            <div className="flex-1 overflow-y-auto p-5">
-              <h2 className="font-serif text-xl font-semibold text-maroon">{selected.data.subject}</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {t("To:")}{' '}{selected.data.recipient_name || selected.data.recipient_email} · {timeAgo(selected.data.sent_at || selected.data.created_at)}
-              </p>
-              <div className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{selected.data.body}</div>
-            </div>
+            <MessageDetail
+              key={`sent-${selected.data.id}`}
+              avatar={initials(selected.data.recipient_name || selected.data.recipient_email)}
+              title={selected.data.subject}
+              meta={<>{t("To:")}{' '}<span className="font-semibold text-slate-700">{selected.data.recipient_name || selected.data.recipient_email}</span></>}
+              when={selected.data.sent_at || selected.data.created_at}
+              body={selected.data.body}
+            />
           )}
 
           {composing && (
-            <div className="flex flex-1 flex-col overflow-y-auto p-5">
+            <div className="messaging-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-5">
               <div className="space-y-3">
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold uppercase text-slate-500">{t("To (email address)")}</span>

@@ -104,6 +104,10 @@ TABLES = {
 def client(monkeypatch):
     monkeypatch.setattr(pandits, "_anon_client", lambda: FakeSupabase(TABLES))
     monkeypatch.setattr(pandits, "convert_records_image_fields", lambda *_a, **_k: None)
+    # No PIN locations known: a full PIN falls back to the prefix filter
+    # (distance mode is covered in test_pandit_travel.py).
+    monkeypatch.setattr(pandits.geo, "resolve_pincode", lambda *_a, **_k: None)
+    monkeypatch.setattr(pandits.geo, "bulk_pincode_points", lambda *_a, **_k: {})
     app = FastAPI()
     app.include_router(pandits.router)
     return TestClient(app)

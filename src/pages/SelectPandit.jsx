@@ -3,7 +3,9 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BookingStepper from '../components/BookingStepper';
 import BookingFrame from '../components/BookingFrame';
 import SelectionCard from '../components/SelectionCard';
-import { fetchAvailablePandits } from '../services/pandits';
+import TravelBadge from '../components/TravelBadge';
+import { fetchAvailablePandits, getPanditTravelQuote } from '../services/pandits';
+import { addressLocationParams, isBookable, travelCharge } from '../utils/travel';
 import { getBookingDraft, saveBookingDraft } from '../utils/bookingFlowStorage';
 import { missingStepPath, resolveBookingData, stepNumber } from '../utils/bookingSteps';
 import { t } from "../i18n";
@@ -19,6 +21,10 @@ export default function SelectPandit() {
   const address = preserved.address;
   const puja = preserved.puja;
   const missingPath = missingStepPath('pandit', preserved);
+  // Distance to each Pandit Ji is measured from the booking address: its
+  // map pin when it has one, else its PIN code.
+  const location = addressLocationParams({ latitude: address?.latitude, longitude: address?.longitude, pincode: address?.pin });
+  const hasLocation = Boolean(location.pincode || location.lat !== undefined);
 
   // Booked from a Pandit Ji's page and kept through Date & Time (see
   // BookDateTime): only that Pandit Ji is offered, already selected.
@@ -46,8 +52,18 @@ export default function SelectPandit() {
       }
 
       if (preferredPandit) {
-        setPandits([preferredPandit]);
-        setSelected(preferredPandit);
+        // Their travel charge for this address (the address step already
+        // made sure they can come; the server checks again at booking).
+        let travel;
+        if (hasLocation) {
+          travel = await getPanditTravelQuote(preferredPandit.id, location, { signal: controller.signal })
+            .then((data) => data?.travel)
+            .catch(() => undefined);
+        }
+        if (!mounted) return;
+        const withTravel = travel ? { ...preferredPandit, travel } : preferredPandit;
+        setPandits([withTravel]);
+        setSelected(isBookable(travel) ? withTravel : null);
         setError(null);
         setLoading(false);
         return;
@@ -63,17 +79,23 @@ export default function SelectPandit() {
         // for it (pandit_puja.price_override, falling back to the
         // puja's base_price) -- no more generic-price fallback needed,
         // p.price is always the real per-puja price when present at all.
-        const res = await fetchAvailablePandits(puja?.id, date, slot.time, { city: address?.city, signal: controller.signal });
+        // With a location, Pandit Ji from other cities who travel here are
+        // included (nearest first), so the city filter is only a fallback.
+        const res = await fetchAvailablePandits(puja?.id, date, slot.time, {
+          city: hasLocation ? undefined : address?.city,
+          location: hasLocation ? location : undefined,
+          signal: controller.signal,
+        });
         if (!mounted) return;
 
         const rows = Array.isArray(res?.pandits) ? res.pandits : [];
         setPandits(rows);
         setLoading(false);
 
-        // If current selection is not in the new list, clear it
-        if (selected && !rows.some((p) => p.id === selected.id)) {
-          setSelected(null);
-        }
+        // Keep the selection only if it's still listed and bookable, with
+        // its fresh travel quote (the charge can differ per address).
+        const fresh = selected && rows.find((p) => p.id === selected.id);
+        setSelected(fresh && isBookable(fresh.travel) ? fresh : null);
       } catch (err) {
         if (err?.name === 'CanceledError' || err?.isCanceled) {
           // request aborted - ignore
@@ -97,7 +119,7 @@ export default function SelectPandit() {
     };
     // Note: selected intentionally not in deps to avoid clearing selection while user interacts
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, slot?.time, puja?.id, address?.city, preferredPandit]);
+  }, [date, slot?.time, puja?.id, address?.city, address?.pin, address?.latitude, address?.longitude, preferredPandit]);
 
   function choosePanditFromList() {
     setPreferredPandit(null);
@@ -154,14 +176,16 @@ export default function SelectPandit() {
           </p>
         )}
 
-        {!loading && pandits.map((p) => (
+        {!loading && pandits.map((p) => {
+          const bookable = isBookable(p.travel);
+          return (
           <SelectionCard
             key={p.id}
             ariaLabel={t("Select {name}", { name: p.name })}
             ariaPressed={selected?.id === p.id}
             selected={selected?.id === p.id}
-            onClick={() => setSelected(p)}
-            className="p-4"
+            onClick={() => (bookable ? setSelected(p) : null)}
+            className={`p-4 ${bookable ? '' : 'cursor-not-allowed opacity-60'}`}
           >
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -171,20 +195,27 @@ export default function SelectPandit() {
                   <p className="text-sm text-slate-500">
                     {[(p.languages || []).join(', '), p.experience != null ? `${p.experience} ${t("yrs")}` : '', p.city].filter(Boolean).join(' • ')}
                   </p>
+                  <TravelBadge travel={p.travel} className="mt-1" />
                 </div>
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-right">
                   {p.price != null ? <p className="font-semibold text-maroon">₹{p.price}</p> : null}
+                  {travelCharge(p.travel) > 0 ? <p className="text-xs text-sky-700">{t("+₹{charge} travel", { charge: travelCharge(p.travel) })}</p> : null}
                   <p className="text-sm text-amber-500">⭐ {p.rating ?? '-'}</p>
                 </div>
-                <span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${selected?.id === p.id ? 'bg-maroon text-white shadow-sm' : 'bg-amber-50 text-slate-700 group-hover:bg-maroon group-hover:text-white'}`}>
-                  {selected?.id === p.id ? t("Selected") : t("Select")}
-                </span>
+                {bookable ? (
+                  <span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${selected?.id === p.id ? 'bg-maroon text-white shadow-sm' : 'bg-amber-50 text-slate-700 group-hover:bg-maroon group-hover:text-white'}`}>
+                    {selected?.id === p.id ? t("Selected") : t("Select")}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500">{t("Not available")}</span>
+                )}
               </div>
             </div>
           </SelectionCard>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-6 flex gap-3">

@@ -104,6 +104,25 @@ body {
   .swipe-row::-webkit-scrollbar {
     display: none;
   }
+
+  /* Messaging Center panes: slim warm scrollbar inside the panel. */
+  .messaging-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #f0d9b5 transparent;
+  }
+
+  .messaging-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .messaging-scroll::-webkit-scrollbar-thumb {
+    background: #f0d9b5;
+    border-radius: 9999px;
+  }
+
+  .messaging-scroll::-webkit-scrollbar-thumb:hover {
+    background: #e2bd85;
+  }
 }
 
 
