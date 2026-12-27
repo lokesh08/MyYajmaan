@@ -17,6 +17,7 @@ const WITHDRAWAL_STATUS_STYLES = {
 const REASON_LABELS = {
   pandit_booking_earning: "Puja earning",
   pandit_joining_bonus: "Joining bonus",
+  outside_review_reward: "Yajmaan review reward",
   wallet_withdrawal_paid: "Paid to bank account",
 };
 

@@ -72,6 +72,7 @@ const ENTITY_LABELS = {
 const WALLET_REASON_LABELS = {
   signup_bonus: "Signup bonus",
   pandit_joining_bonus: "Pandit Ji joining bonus",
+  outside_review_reward: "Outside review reward",
   referral_signup: "Referral signup reward",
   referral_first_booking: "Referral first-booking reward",
 };

@@ -28,6 +28,7 @@ from app_settings import (
     set_setting,
 )
 import geo
+import outside_reviews
 from audit import write_audit_log
 from permissions import require_admin_roles
 from routers.auth import ACCESS_COOKIE, supabase_password_login
@@ -340,6 +341,42 @@ async def update_travel_settings(
 
     return {"message": "Travel charges updated.", **config}
 
+
+
+@router.get("/outside-reviews")
+async def get_outside_review_settings(current_user: dict = Depends(require_admin_roles())):
+    return outside_reviews.get_settings()
+
+
+class OutsideReviewSettingsIn(BaseModel):
+    auto_credit: bool = False
+    reward_amount: float = Field(ge=0, le=10000)
+    monthly_reward_cap: int = Field(ge=0, le=1000)
+
+
+@router.put("/outside-reviews")
+async def update_outside_review_settings(
+    payload: OutsideReviewSettingsIn,
+    current_user: dict = Depends(require_admin_roles()),
+):
+    """
+    Outside reviews (Yajmaan rating a Pandit Ji for a puja done outside the
+    app): `auto_credit` on = 4-5 star reviews are published and rewarded
+    immediately (1-3 stars still wait for admin); off = all wait for admin.
+    """
+    try:
+        settings = outside_reviews.save_settings(payload.model_dump(), current_user["id"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    write_audit_log(
+        action="ADMIN_SETTINGS_UPDATED",
+        actor_id=str(current_user["id"]),
+        entity="app_settings",
+        entity_id=outside_reviews.SETTINGS_KEY,
+        payload=settings,
+    )
+    return {"message": "Outside review settings updated.", **settings}
 
 SOCIAL_LINK_KEYS = {
     "instagram": SOCIAL_LINK_INSTAGRAM_KEY,

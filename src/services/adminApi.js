@@ -590,3 +590,35 @@ export function assignPanditToPackageBooking(bookingId, panditId) {
 export function cancelPackageBookingAdmin(bookingId, reason) {
   return post(`/admin/package-bookings/${bookingId}/cancel`, { reason });
 }
+
+// --- Outside reviews (Yajmaan feedback for pujas done outside the app) ---
+
+export function listOutsideReviewsAdmin({ status = "pending", search = "", page = 1, pageSize = 10 }) {
+  return get("/admin/outside-reviews", {
+    params: { status, search: search || undefined, page, page_size: pageSize },
+  });
+}
+
+export function approveOutsideReview(reviewId, { payReward = true } = {}) {
+  return post(`/admin/outside-reviews/${reviewId}/approve`, { pay_reward: payReward });
+}
+
+export function rejectOutsideReview(reviewId, note) {
+  return post(`/admin/outside-reviews/${reviewId}/reject`, { note: note || undefined });
+}
+
+export function hideOutsideReview(reviewId, note) {
+  return post(`/admin/outside-reviews/${reviewId}/hide`, { note: note || undefined });
+}
+
+export function getOutsideReviewSettings() {
+  return get("/admin/settings/outside-reviews");
+}
+
+export function updateOutsideReviewSettings({ autoCredit, rewardAmount, monthlyRewardCap }) {
+  return put("/admin/settings/outside-reviews", {
+    auto_credit: autoCredit,
+    reward_amount: rewardAmount,
+    monthly_reward_cap: monthlyRewardCap,
+  });
+}

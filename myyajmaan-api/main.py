@@ -23,6 +23,7 @@ from routers import (
     admin_festivals,
     admin_muhrats,
     admin_package_bookings,
+    admin_outside_reviews,
     admin_pandit_feedback,
     admin_pandits,
     admin_pujas,
@@ -55,6 +56,7 @@ from routers import (
     pandit_aadhar,
     pandit_bookings,
     pandit_feedback,
+    pandit_outside_reviews,
     pandit_photos,
     pandit_profile,
     pandit_pujas,
@@ -172,6 +174,7 @@ app.include_router(admin_coupons.router)
 app.include_router(admin_dashboard.router)
 app.include_router(admin_festivals.router)
 app.include_router(admin_muhrats.router)
+app.include_router(admin_outside_reviews.router)
 app.include_router(admin_pandit_feedback.router)
 app.include_router(admin_pandits.router)
 app.include_router(admin_pujas.router)
@@ -204,6 +207,7 @@ app.include_router(otp.router)
 app.include_router(pandit_aadhar.router)
 app.include_router(pandit_bookings.router)
 app.include_router(pandit_feedback.router)
+app.include_router(pandit_outside_reviews.router)
 app.include_router(pandit_photos.router)
 app.include_router(pandit_profile.router)
 app.include_router(pandit_pujas.router)

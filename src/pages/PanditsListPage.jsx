@@ -52,7 +52,7 @@ const isCanceled = (err) => err?.isCanceled || err?.name === "CanceledError";
  */
 export default function PanditsListPage() {
   const navigate = useNavigate();
-  const { isAuthenticated, loading: authLoading, user } = useAuth();
+  const { isAuthenticated, loading: authLoading, role } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const name = searchParams.get("q") || "";
@@ -235,7 +235,7 @@ export default function PanditsListPage() {
 
           {pickerOpen ? (
             <LocationChooser
-              canUseAddresses={isAuthenticated && user?.role === "user"}
+              canUseAddresses={isAuthenticated && role === "user"}
               hasLocation={hasLocation}
               onChoose={setLocation}
               onClose={() => setPickerOpen(false)}

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import TravelBadge from "./TravelBadge";
+import OutsideRatingBadge from "./OutsideRatingBadge";
 import { isBookable } from "../utils/travel";
 import { withAbortGet } from "../api";
 import { Loader } from "./common";
@@ -38,6 +40,7 @@ export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
               <p className="font-semibold text-slate-900">{p.name}</p>
               <p className="text-sm text-slate-500">{[[p.city, p.pin].filter(Boolean).join(" "), p.languages?.join(", ") || t("Hindi, English")].filter(Boolean).join(" · ")}</p>
               <TravelBadge travel={p.travel} className="mt-1.5" />
+              <OutsideRatingBadge pandit={p} className="mt-1.5" />
             </div>
             <div className="text-right">
               {p.starting_price ? (
@@ -48,6 +51,14 @@ export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
           </div>
           <div className="mt-3 flex gap-2">
             <button onClick={() => onView(p)} className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-maroon hover:text-maroon">{t("View")}</button>
+            {/* Puja done outside the app? The Pandit Ji page opens the feedback popup. */}
+            <Link
+              to={`/pandit/${p.id}?review=1`}
+              title={t("Had a puja with this Pandit Ji outside MyYajmaan? Rate your experience.")}
+              className="interactive-button rounded-full px-2 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+            >
+              ⭐ {t("Feedback")}
+            </Link>
             {bookable ? (
               <button onClick={() => onSelect(p)} className="interactive-button ml-auto rounded-full bg-saffron px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-500">{t("Book")}</button>
             ) : (
