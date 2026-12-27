@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 
 import { withAbortGet } from "../api";
 import PujaSlider from "../components/PujaSlider";
 import AppInfoStats from "../components/AppInfoStats";
+import OutsideRatingBadge from "../components/OutsideRatingBadge";
+import OutsideReviewAction from "../components/OutsideReviewAction";
+import OutsideReviewsSection from "../components/OutsideReviewsSection";
 import Loader from "../components/common/Loader";
 import StickyActionBar from "../components/common/StickyActionBar";
 import Seo from "../components/Seo";
@@ -24,6 +27,11 @@ export default function PanditDetailPage() {
   const actionsRef = useRef(null);
   const pujasRef = useRef(null);
   const location = useLocation();
+  // ?review=1 (e.g. a link Pandit Ji shares with their own Yajmaan) opens
+  // the "Give feedback" popup straight away.
+  const [searchParams] = useSearchParams();
+  const openReview = searchParams.get("review") === "1";
+  const [reviewsKey, setReviewsKey] = useState(0);
 
   useEffect(() => {
     const { promise, controller } = withAbortGet(`/pandits/${id}`);
@@ -152,6 +160,7 @@ export default function PanditDetailPage() {
                 <p className="text-sm font-semibold text-saffron">
                   {pandit.rating_avg ? t("{rating_avg} ★ rated", { rating_avg: pandit.rating_avg }) : t("New on MyYajmaan")}
                 </p>
+                <OutsideRatingBadge pandit={pandit} className="mt-1" />
 
                 {pandit.city && (
                   <p className="text-sm text-slate-500">{pandit.city}</p>
@@ -240,6 +249,12 @@ export default function PanditDetailPage() {
                 {t("Select this pandit")}
               </button>
 
+              <OutsideReviewAction
+                pandit={pandit}
+                autoOpen={openReview}
+                onSubmitted={(result) => result?.status === "approved" && setReviewsKey((key) => key + 1)}
+              />
+
               <Link
                 to="/"
                 title={t("Back to Home")}
@@ -261,6 +276,8 @@ export default function PanditDetailPage() {
           limit={8}
         />
       </div>
+
+      <OutsideReviewsSection panditId={pandit.id} refreshKey={reviewsKey} />
 
       <AppInfoStats />
 

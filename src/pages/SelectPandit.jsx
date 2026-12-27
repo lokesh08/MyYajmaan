@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import OutsideRatingBadge from "../components/OutsideRatingBadge";
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import BookingStepper from '../components/BookingStepper';
 import BookingFrame from '../components/BookingFrame';
@@ -203,6 +204,7 @@ export default function SelectPandit() {
                   {p.price != null ? <p className="font-semibold text-maroon">₹{p.price}</p> : null}
                   {travelCharge(p.travel) > 0 ? <p className="text-xs text-sky-700">{t("+₹{charge} travel", { charge: travelCharge(p.travel) })}</p> : null}
                   <p className="text-sm text-amber-500">⭐ {p.rating ?? '-'}</p>
+                  <OutsideRatingBadge pandit={p} className="mt-1" />
                 </div>
                 {bookable ? (
                   <span className={`rounded-full px-3 py-1.5 text-sm font-semibold ${selected?.id === p.id ? 'bg-maroon text-white shadow-sm' : 'bg-amber-50 text-slate-700 group-hover:bg-maroon group-hover:text-white'}`}>

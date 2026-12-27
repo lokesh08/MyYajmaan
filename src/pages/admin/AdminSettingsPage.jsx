@@ -17,6 +17,7 @@ import {
 } from "../../services/adminApi";
 import { showError, showSuccess } from "../../utils/toaster";
 import TravelChargeSettings from "../../components/admin/TravelChargeSettings";
+import OutsideReviewSettings from "../../components/admin/OutsideReviewSettings";
 import { formatRoleLabel } from "../../utils/roleLabels";
 
 export default function AdminSettingsPage() {
@@ -464,6 +465,8 @@ export default function AdminSettingsPage() {
       </div>
 
       <TravelChargeSettings />
+
+      <OutsideReviewSettings />
 
       <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
         <h2 className="font-serif text-lg font-semibold text-maroon">Invoice / GST Details</h2>

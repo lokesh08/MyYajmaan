@@ -14,6 +14,10 @@ class PanditOut(BaseModel):
     experience_years: Optional[int] = None
     rating: Optional[float] = None
     rating_avg: Optional[float] = None
+    # Approved reviews from Yajmaan for pujas done outside the app --
+    # shown separately from the in-app rating (see outside_reviews.py).
+    outside_rating_avg: Optional[float] = None
+    outside_rating_count: Optional[int] = None
     total_bookings: Optional[int] = None
     price: Optional[float] = None
     starting_price: Optional[float] = None  # cheapest active pandit_puja price; None if they have none

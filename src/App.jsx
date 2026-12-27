@@ -78,6 +78,7 @@ const AdminTestimonialsPage = lazy(() => import("./pages/admin/AdminTestimonials
 const AdminSupportPage = lazy(() => import("./pages/admin/AdminSupportPage"));
 const AdminComplaintsPage = lazy(() => import("./pages/admin/AdminComplaintsPage"));
 const AdminPanditFeedbackPage = lazy(() => import("./pages/admin/AdminPanditFeedbackPage"));
+const AdminOutsideReviewsPage = lazy(() => import("./pages/admin/AdminOutsideReviewsPage"));
 const MessagingCenterPage = lazy(() => import("./pages/messaging/MessagingCenterPage"));
 const AdminSettingsPage = lazy(() => import("./pages/admin/AdminSettingsPage"));
 const AdminReportsPage = lazy(() => import("./pages/admin/AdminReportsPage"));
@@ -500,6 +501,7 @@ function App() {
         <Route path={`${ADMIN_BASE_PATH}/support`} element={<AdminLayout><AdminSupportPage /></AdminLayout>} />
         <Route path={`${ADMIN_BASE_PATH}/complaints`} element={<AdminLayout><AdminComplaintsPage /></AdminLayout>} />
         <Route path={`${ADMIN_BASE_PATH}/pandit-feedback`} element={<AdminLayout><AdminPanditFeedbackPage /></AdminLayout>} />
+        <Route path={`${ADMIN_BASE_PATH}/outside-reviews`} element={<AdminLayout><AdminOutsideReviewsPage /></AdminLayout>} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>

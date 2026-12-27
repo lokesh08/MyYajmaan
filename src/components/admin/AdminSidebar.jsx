@@ -11,6 +11,7 @@ const MENU_ITEMS = [
   { label: "Bookings", to: `${ADMIN_BASE_PATH}/bookings` },
   { label: "Package Pujas", to: `${ADMIN_BASE_PATH}/package-pujas` },
   { label: "Testimonials", to: `${ADMIN_BASE_PATH}/testimonials` },
+  { label: "Outside Reviews", to: `${ADMIN_BASE_PATH}/outside-reviews` },
   { label: "Shubh Muhurat", to: `${ADMIN_BASE_PATH}/muhurat` },
   { label: "Festivals", to: `${ADMIN_BASE_PATH}/festivals` },
   { label: "Coupons & Offers", to: `${ADMIN_BASE_PATH}/coupons` },
