@@ -15,7 +15,13 @@ an exact map pin.
 
        python scripts/import_pincode_locations.py --lookup-missing
 
-3) Or download the same directory straight from the data.gov.in API
+3) Or import the GeoNames India postal code file (free, no key, CC BY 4.0
+   - credit "GeoNames" where the distances are shown). Download
+   https://download.geonames.org/export/zip/IN.zip, unzip, then:
+
+       python scripts/import_pincode_locations.py --geonames path/to/IN.txt
+
+4) Or download the India Post directory straight from the data.gov.in API
    (key from data.gov.in -> My Account, kept in .env as DATA_GOV_IN_API_KEY):
 
        python scripts/import_pincode_locations.py --api
@@ -121,7 +127,32 @@ def to_rows(points, source="india_post"):
     ]
 
 
+def _kept_pins():
+    """PIN codes already placed by an OpenStreetMap lookup. A bulk import
+    only adds new PINs and replaces "not found" rows; it never overwrites
+    those."""
+    kept, start = set(), 0
+    while True:
+        page = (
+            service_supabase.table("pincode_locations")
+            .select("pincode")
+            .eq("source", "nominatim")
+            .range(start, start + 999)
+            .execute()
+            .data
+            or []
+        )
+        kept.update(r["pincode"] for r in page)
+        if len(page) < 1000:
+            return kept
+        start += 1000
+
+
 def save_rows(rows) -> int:
+    kept = _kept_pins()
+    rows = [r for r in rows if r["pincode"] not in kept]
+    if kept:
+        print(f"  keeping {len(kept)} PIN codes already placed by OpenStreetMap")
     for start in range(0, len(rows), 500):
         service_supabase.table("pincode_locations").upsert(rows[start : start + 500], on_conflict="pincode").execute()
         print(f"  saved {min(start + 500, len(rows))}/{len(rows)}")
@@ -137,6 +168,18 @@ def read_csv(path: str):
         if not (pin_col and lat_col and lng_col):
             raise SystemExit(f"CSV needs pincode, latitude and longitude columns; found {reader.fieldnames}")
         return collect_points(reader, pin_col, lat_col, lng_col)
+
+
+def read_geonames(path: str):
+    """GeoNames postal code dump: tab separated, no header; column 2 is the
+    PIN, 10 and 11 are latitude / longitude."""
+    with open(path, newline="", encoding="utf-8") as handle:
+        rows = (
+            {"pincode": cols[1], "latitude": cols[9], "longitude": cols[10]}
+            for cols in csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
+            if len(cols) >= 11 and cols[0] == "IN"
+        )
+        return collect_points(rows, "pincode", "latitude", "longitude")
 
 
 def read_api(resource_id: str):
@@ -195,7 +238,8 @@ def write_sql(rows, out_dir: str, per_file: int = 5000) -> int:
                 "INSERT INTO public.pincode_locations (pincode, latitude, longitude, source, updated_at) VALUES\n"
                 f"{values}\n"
                 "ON CONFLICT (pincode) DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,\n"
-                "  source = EXCLUDED.source, place_name = NULL, updated_at = EXCLUDED.updated_at;\n"
+                "  source = EXCLUDED.source, place_name = NULL, updated_at = EXCLUDED.updated_at\n"
+                "WHERE pincode_locations.source <> 'nominatim';\n"
             )
         print(f"  wrote {path}")
     return files
@@ -223,26 +267,32 @@ def lookup_missing() -> int:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--csv", help="India Post pincode directory CSV to import")
+    parser.add_argument("--geonames", help="GeoNames IN.txt postal code file to import")
     parser.add_argument("--api", action="store_true", help="download the directory from the data.gov.in API")
     parser.add_argument("--resource-id", default=DEFAULT_RESOURCE_ID, help="data.gov.in resource id for --api")
     parser.add_argument("--sql-out", help="also write ready-to-paste SQL files into this folder")
     parser.add_argument("--no-save", action="store_true", help="don't write to the database (only --sql-out)")
     parser.add_argument("--lookup-missing", action="store_true", help="look up PINs in use but not in the table")
     args = parser.parse_args()
-    if not (args.csv or args.api or args.lookup_missing):
-        parser.error("give --csv, --api and/or --lookup-missing")
+    if not (args.csv or args.geonames or args.api or args.lookup_missing):
+        parser.error("give --csv, --geonames, --api and/or --lookup-missing")
     if service_supabase is None and not args.no_save:
         raise SystemExit("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not configured.")
 
-    points = defaultdict(list)
+    # India Post (office level) wins over GeoNames for a PIN both have.
+    by_pin = {}
+    if args.geonames:
+        by_pin.update((r["pincode"], r) for r in to_rows(read_geonames(args.geonames), "geonames"))
+    india_post = defaultdict(list)
     if args.csv:
         for pin, pts in read_csv(args.csv).items():
-            points[pin].extend(pts)
+            india_post[pin].extend(pts)
     if args.api:
         for pin, pts in read_api(args.resource_id).items():
-            points[pin].extend(pts)
-    if points:
-        rows = to_rows(points)
+            india_post[pin].extend(pts)
+    by_pin.update((r["pincode"], r) for r in to_rows(india_post))
+    rows = [by_pin[pin] for pin in sorted(by_pin)]
+    if rows:
         print(f"{len(rows)} PIN codes with a location.")
         if args.sql_out:
             print(f"Wrote {write_sql(rows, args.sql_out)} SQL file(s) to {args.sql_out}.")
