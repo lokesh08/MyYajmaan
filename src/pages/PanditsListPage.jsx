@@ -318,6 +318,20 @@ export default function PanditsListPage() {
               </div>
             </div>
           )}
+          {/* Required credit: approximate distances use GeoNames PIN code locations (CC BY 4.0). */}
+          {hasLocation && (
+            <p className="mt-6 text-center text-[11px] text-slate-400">
+              PIN code locations ©{" "}
+              <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-500">
+                GeoNames
+              </a>{" "}
+              (
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-500">
+                CC BY 4.0
+              </a>
+              )
+            </p>
+          )}
         </div>
       </div>
     </section>
