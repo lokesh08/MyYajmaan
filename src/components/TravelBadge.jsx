@@ -1,5 +1,6 @@
 import { formatDistance, travelGroup } from "../utils/travel";
 import { t } from "../i18n";
+import { Ban, Car, MapPin } from "lucide-react";
 
 /**
  * Distance + travel status pill for a Pandit Ji, from the server's
@@ -20,16 +21,18 @@ export default function TravelBadge({ travel, className = "" }) {
   };
 
   let label;
-  if (group === "nearby") label = t("📍 {distance} away · No travel charge", { distance: `${approx}${distance}` });
-  else if (group === "travel") label = t("🚗 {distance} away · +₹{charge} travel", { distance: `${approx}${distance}`, charge: travel.charge });
-  else if (group === "unavailable") label = t("🚫 {distance} away · Doesn't travel this far", { distance: `${approx}${distance}` });
+  const Icon = { nearby: MapPin, travel: Car, unavailable: Ban }[group];
+  if (group === "nearby") label = t("{distance} away · No travel charge", { distance: `${approx}${distance}` });
+  else if (group === "travel") label = t("{distance} away · +₹{charge} travel", { distance: `${approx}${distance}`, charge: travel.charge });
+  else if (group === "unavailable") label = t("{distance} away · Doesn't travel this far", { distance: `${approx}${distance}` });
   else label = t("Location not confirmed yet");
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${styles[group]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ${styles[group]} ${className}`}
       title={travel.approximate ? t("Approximate distance, from the Pandit Ji's PIN code area.") : undefined}
     >
+      {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
       {label}
     </span>
   );

@@ -8,6 +8,7 @@ import { showError, showSuccess } from "../../utils/toaster";
 import LockedNotice from "../../components/pandit/LockedNotice";
 import BookingResponseActions from "../../components/pandit/BookingResponseActions";
 import { t as tt } from "../../i18n";
+import { NotebookPen, TriangleAlert } from "lucide-react";
 
 const TABS = [
   { key: "upcoming", label: "Upcoming" },
@@ -133,7 +134,7 @@ export default function PanditBookingsPage() {
 
       {currentStreak >= 2 && (
         <div className={`rounded-2xl border px-4 py-3 text-sm font-medium ${currentStreak >= 3 ? "border-rose-200 bg-rose-50 text-rose-700" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
-          {currentStreak >= 3 ? "⚠️ " : ""}
+          {currentStreak >= 3 ? <TriangleAlert className="mr-1.5 inline h-4 w-4 -translate-y-px" aria-hidden="true" /> : null}
           {tt(currentStreak === 1 ? "You've declined {count} booking in a row." : "You've declined {count} bookings in a row.", { count: currentStreak })}
           {currentStreak >= 3 ? tt(" Please accept bookings when you can -- admin has been notified.") : tt(" One more decline will flag this to admin.")}
         </div>
@@ -208,7 +209,7 @@ export default function PanditBookingsPage() {
                     <p className="text-xs text-slate-400">{booking.customer_phone || booking.customer_email || ""}</p>
                     {booking.special_instructions && (
                       <p className="mt-1 max-w-xs text-xs italic text-amber-700" title={booking.special_instructions}>
-                        📝 {booking.special_instructions}
+                        <NotebookPen className="mr-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />{booking.special_instructions}
                       </p>
                     )}
                   </td>

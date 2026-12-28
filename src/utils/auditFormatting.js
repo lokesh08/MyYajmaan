@@ -1,3 +1,4 @@
+import { Ban, CircleCheck, ClipboardList, Eye, IndianRupee, KeyRound, Pencil, Plus, Trash2, TriangleAlert, Upload } from "lucide-react";
 // src/utils/auditFormatting.js
 //
 // Turns raw audit_logs rows (action="ADMIN_PUJA_CREATED", entity=
@@ -7,17 +8,17 @@
 // dump of internal action codes.
 
 const CATEGORY_META = {
-  create: { icon: "➕", badge: "bg-emerald-100 text-emerald-700" },
-  update: { icon: "✏️", badge: "bg-sky-100 text-sky-700" },
-  delete: { icon: "🗑️", badge: "bg-rose-100 text-rose-700" },
-  approve: { icon: "✅", badge: "bg-emerald-100 text-emerald-700" },
-  reject: { icon: "🚫", badge: "bg-rose-100 text-rose-700" },
-  auth: { icon: "🔐", badge: "bg-indigo-100 text-indigo-700" },
-  security: { icon: "⚠️", badge: "bg-amber-100 text-amber-700" },
-  finance: { icon: "💰", badge: "bg-amber-100 text-amber-700" },
-  view: { icon: "👁️", badge: "bg-slate-100 text-slate-600" },
-  export: { icon: "📤", badge: "bg-teal-100 text-teal-700" },
-  other: { icon: "📋", badge: "bg-slate-100 text-slate-600" },
+  create: { icon: Plus, badge: "bg-emerald-100 text-emerald-700" },
+  update: { icon: Pencil, badge: "bg-sky-100 text-sky-700" },
+  delete: { icon: Trash2, badge: "bg-rose-100 text-rose-700" },
+  approve: { icon: CircleCheck, badge: "bg-emerald-100 text-emerald-700" },
+  reject: { icon: Ban, badge: "bg-rose-100 text-rose-700" },
+  auth: { icon: KeyRound, badge: "bg-indigo-100 text-indigo-700" },
+  security: { icon: TriangleAlert, badge: "bg-amber-100 text-amber-700" },
+  finance: { icon: IndianRupee, badge: "bg-amber-100 text-amber-700" },
+  view: { icon: Eye, badge: "bg-slate-100 text-slate-600" },
+  export: { icon: Upload, badge: "bg-teal-100 text-teal-700" },
+  other: { icon: ClipboardList, badge: "bg-slate-100 text-slate-600" },
 };
 
 // Every action string this app actually writes to audit_logs, with a

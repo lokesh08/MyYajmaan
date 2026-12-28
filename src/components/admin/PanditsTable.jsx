@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-700",
   approved: "bg-emerald-100 text-emerald-700",
@@ -105,9 +106,9 @@ export default function PanditsTable({ pandits = [], onView, onApprove, onReject
                     {pandit.current_streak >= 3 && (
                       <span
                         title={`Declined the last ${pandit.current_streak} bookings in a row without accepting one -- may need a call to check in.`}
-                        className="rounded-full bg-rose-600 px-2.5 py-1 text-xs font-bold text-white"
+                        className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-bold text-white"
                       >
-                        ⚠ {pandit.current_streak} declines in a row
+                        <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />{pandit.current_streak} declines in a row
                       </span>
                     )}
                   </div>

@@ -1,5 +1,6 @@
 import Modal from "./Modal";
 import { getLanguage, t } from "../i18n";
+import { DiyaIcon } from "./icons/SacredIcons";
 
 export function formatFestivalDate(date) {
   if (!date) return "";
@@ -30,7 +31,7 @@ export default function FestivalDateWarning({ warning, onChangeDate, onContinue,
           </p>
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm">
             <p className="text-xs font-semibold uppercase text-amber-700">{t("Recommended date for {festival}", { festival: warning.festivalName })}</p>
-            <p className="mt-1 font-semibold text-maroon">🪔 {range}</p>
+            <p className="mt-1 flex items-center gap-1.5 font-semibold text-maroon"><DiyaIcon className="h-4 w-4 text-saffron" />{range}</p>
           </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button

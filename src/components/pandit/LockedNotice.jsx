@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { t } from "../../i18n";
+import { Hourglass, TriangleAlert } from "lucide-react";
 
 /**
  * Shown in place of a portal page's real content while the Pandit
@@ -12,11 +13,11 @@ export default function LockedNotice({ stage, rejectionReason }) {
   return (
     <div className="rounded-[1.5rem] border border-amber-100 bg-white p-8 text-center shadow-sm">
       <div
-        className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full text-2xl ${
+        className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
           isRejected ? "bg-rose-50 text-rose-500" : "bg-amber-50 text-amber-500"
         }`}
       >
-        {isRejected ? "⚠️" : "⏳"}
+        {isRejected ? <TriangleAlert className="h-7 w-7" aria-hidden="true" /> : <Hourglass className="h-7 w-7" aria-hidden="true" />}
       </div>
 
       <h2 className="mt-4 font-serif text-xl font-semibold text-maroon">

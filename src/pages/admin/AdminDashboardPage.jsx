@@ -15,6 +15,7 @@ import BookingsOverviewChart from "../../components/admin/BookingsOverviewChart"
 import BookingsStatusPie from "../../components/admin/BookingsStatusPie";
 import RecentBookingsTable from "../../components/admin/RecentBookingsTable";
 import TopPujaList from "../../components/admin/TopPujaList";
+import { TriangleAlert } from "lucide-react";
 
 export default function AdminDashboardPage() {
   const [summary, setSummary] = useState(null);
@@ -44,8 +45,8 @@ export default function AdminDashboardPage() {
     <div className="space-y-6">
       {declineAlerts.length > 0 && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-          <p className="font-semibold text-rose-800">
-            ⚠️ {declineAlerts.length} Pandit Ji need{declineAlerts.length === 1 ? "s" : ""} attention -- 3+ declines in a row
+          <p className="flex items-center gap-2 font-semibold text-rose-800">
+            <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />{declineAlerts.length} Pandit Ji need{declineAlerts.length === 1 ? "s" : ""} attention -- 3+ declines in a row
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {declineAlerts.map((alert) => (

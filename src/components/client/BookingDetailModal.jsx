@@ -7,6 +7,7 @@ import { showError, showSuccess } from "../../utils/toaster";
 import { panditPlaceholderImage } from "../../constants/visualAssets";
 import { t } from "../../i18n";
 import { telLink, whatsappLink } from "../../utils/contact";
+import { MapPin, MessageCircle, Phone, Star } from "lucide-react";
 
 const STATUS_STYLES = {
   pending_pandit: "bg-amber-50 text-amber-700",
@@ -67,7 +68,7 @@ function PanditCard({ booking }) {
           <p className="font-semibold text-slate-800">{booking.pandit_name || t("Pandit Ji")}</p>
           <p className="text-xs text-slate-500">
             {booking.pandit_city}
-            {booking.pandit_rating ? ` • ⭐ ${Number(booking.pandit_rating).toFixed(1)}` : ""}
+            {booking.pandit_rating ? <> • <Star className="inline h-3 w-3 -translate-y-px fill-amber-400 text-amber-500" aria-hidden="true" /> {Number(booking.pandit_rating).toFixed(1)}</> : ""}
             {booking.pandit_experience_years ? t(" • {pandit_experience_years} yrs experience", { pandit_experience_years: booking.pandit_experience_years }) : ""}
           </p>
         </div>
@@ -78,17 +79,17 @@ function PanditCard({ booking }) {
       {booking.pandit_about && <p className="mt-2 text-slate-600">{booking.pandit_about}</p>}
       {booking.pandit_phone && (
         <div className="mt-3 flex flex-wrap gap-2">
-          <a href={telLink(booking.pandit_phone) || `tel:${booking.pandit_phone}`} className="interactive-button inline-flex rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">
-            📞 {booking.pandit_phone}
+          <a href={telLink(booking.pandit_phone) || `tel:${booking.pandit_phone}`} className="interactive-button inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">
+            <Phone className="h-3.5 w-3.5" aria-hidden="true" />{booking.pandit_phone}
           </a>
           {whatsappLink(booking.pandit_phone) && (
             <a
               href={whatsappLink(booking.pandit_phone)}
               target="_blank"
               rel="noreferrer"
-              className="interactive-button inline-flex rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="interactive-button inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              💬 {t("WhatsApp")}
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{t("WhatsApp")}
             </a>
           )}
         </div>
@@ -138,7 +139,7 @@ function AddressCard({ booking }) {
           title={t("Open this address in Google Maps")}
           className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50"
         >
-          {t("📍 View on Map")}
+          <span className="inline-flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{t("View on Map")}</span>
         </a>
         <button
           type="button"

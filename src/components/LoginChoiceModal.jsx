@@ -2,6 +2,8 @@ import { useNavigate } from "react-router-dom";
 
 import Modal from "./Modal";
 import { t } from "../i18n";
+import { HandHeart } from "lucide-react";
+import { OmIcon } from "./icons/SacredIcons";
 
 // "Log in as Yajmaan or Pandit Ji?" -- opened by the general Login
 // buttons (header, ☰ menu, footer) so the Pandit Ji login (/pandit/login)
@@ -11,7 +13,7 @@ import { t } from "../i18n";
 const CHOICES = [
   {
     id: "yajmaan",
-    icon: "🙏",
+    icon: <HandHeart className="h-6 w-6" />,
     title: "Yajmaan",
     description: "Book pujas, track your bookings, wallet and rewards.",
     loginPath: "/login",
@@ -20,7 +22,7 @@ const CHOICES = [
   },
   {
     id: "pandit",
-    icon: "🕉️",
+    icon: <OmIcon className="text-2xl" />,
     title: "Pandit Ji",
     description: "Manage puja requests, your availability and earnings.",
     loginPath: "/pandit/login",

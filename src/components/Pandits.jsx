@@ -8,6 +8,7 @@ import { Loader } from "./common";
 import { panditPlaceholderImage } from "../constants/visualAssets";
 import { optimizedImage } from "../utils/image";
 import { t } from "../i18n";
+import { Star } from "lucide-react";
 
 /**
  * Pandits component
@@ -46,7 +47,7 @@ export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
               {p.starting_price ? (
                 <div className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-maroon">{t("Starts from ₹")}{p.starting_price}</div>
               ) : null}
-              <p className="mt-1 text-sm text-amber-500">⭐ {p.rating ?? "-"}</p>
+              <p className="mt-1 inline-flex items-center gap-1 text-sm text-amber-500"><Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />{p.rating ?? "-"}</p>
             </div>
           </div>
           <div className="mt-3 flex gap-2">
@@ -57,7 +58,7 @@ export function PanditCard({ p, onView = () => {}, onSelect = () => {} }) {
               title={t("Had a puja with this Pandit Ji outside MyYajmaan? Rate your experience.")}
               className="interactive-button rounded-full px-2 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
             >
-              ⭐ {t("Feedback")}
+              <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5" aria-hidden="true" />{t("Feedback")}</span>
             </Link>
             {bookable ? (
               <button onClick={() => onSelect(p)} className="interactive-button ml-auto rounded-full bg-saffron px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-500">{t("Book")}</button>

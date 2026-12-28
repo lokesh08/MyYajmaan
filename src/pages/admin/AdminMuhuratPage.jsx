@@ -4,6 +4,7 @@ import { deleteMuhurat, listMuhrats } from "../../services/adminApi";
 import MuhuratFormModal from "../../components/admin/MuhuratFormModal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { showError, showSuccess } from "../../utils/toaster";
+import { CalendarDays } from "lucide-react";
 
 const PAGE_SIZE = 10;
 
@@ -127,8 +128,8 @@ export default function AdminMuhuratPage() {
                 key={muhrat.id}
                 className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber-100 bg-white p-4 shadow-sm"
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-lg">
-                  🗓️
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-saffron">
+                  <CalendarDays className="h-5 w-5" aria-hidden="true" />
                 </div>
 
                 <div className="min-w-0 flex-1">

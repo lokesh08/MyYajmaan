@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { ADMIN_BASE_PATH } from "../../constants/adminRoutes";
 import { optimizedImage } from "../../utils/image";
+import { X } from "lucide-react";
 
 const MENU_ITEMS = [
   { label: "Dashboard", to: `${ADMIN_BASE_PATH}/dashboard` },
@@ -58,7 +59,7 @@ export default function AdminSidebar({ onLogout, open = false, onClose }) {
             aria-label="Close menu"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-maroon md:hidden"
           >
-            ✕
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

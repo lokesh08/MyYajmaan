@@ -17,6 +17,8 @@ import NotFound from "../components/common/NotFound";
 import { panditPlaceholderImage } from "../constants/visualAssets";
 import { optimizedImage } from "../utils/image";
 import { t } from "../i18n";
+import { BadgeCheck, IdCard, Star } from "lucide-react";
+import { OmIcon } from "../components/icons/SacredIcons";
 
 export default function PanditDetailPage() {
   const { id } = useParams();
@@ -179,13 +181,13 @@ export default function PanditDetailPage() {
                 is ever shown here, only what admin has verified. */}
             <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[
-                { icon: "✅", label: "Admin Verified" },
-                { icon: "🪪", label: pandit.aadhar_verification_status === "verified" ? "Aadhaar Checked" : "Identity On File" },
-                { icon: "🕉️", label: pandit.experience_years ? `${pandit.experience_years}+ yrs Exp.` : "Vedic Rituals" },
-                { icon: "⭐", label: pandit.rating_avg ? `${pandit.rating_avg} Rating` : "New Pandit Ji" },
+                { icon: <BadgeCheck className="h-5 w-5 text-emerald-600" />, label: "Admin Verified" },
+                { icon: <IdCard className="h-5 w-5 text-sky-700" />, label: pandit.aadhar_verification_status === "verified" ? "Aadhaar Checked" : "Identity On File" },
+                { icon: <OmIcon className="text-lg text-saffron" />, label: pandit.experience_years ? `${pandit.experience_years}+ yrs Exp.` : "Vedic Rituals" },
+                { icon: <Star className="h-5 w-5 fill-amber-400 text-amber-500" />, label: pandit.rating_avg ? `${pandit.rating_avg} Rating` : "New Pandit Ji" },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl border border-amber-100 bg-cream/60 px-2 py-2.5 text-center">
-                  <p className="text-lg leading-none">{item.icon}</p>
+                  <p className="flex h-5 items-center justify-center leading-none">{item.icon}</p>
                   <p className="mt-1 text-xs font-semibold text-slate-600">{t(item.label)}</p>
                 </div>
               ))}

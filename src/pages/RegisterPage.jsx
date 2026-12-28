@@ -14,6 +14,7 @@ import YajmaanBenefits from "../components/YajmaanBenefits";
 import { optimizedImage } from "../utils/image";
 import { clearStoredReferralCode, resolveReferralCode } from "../utils/referral";
 import { t } from "../i18n";
+import { PartyPopper } from "lucide-react";
 
 const backgroundImage = authBackgrounds.register;
 
@@ -313,7 +314,7 @@ export default function RegisterPage() {
 
             {referralCode && (
               <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm font-medium text-maroon">
-                {t("🎉 Referred by a friend (code")}{' '}<span className="font-mono">{referralCode}</span>{t(") — sign up to get your welcome bonus!")}
+                <PartyPopper className="mr-1.5 inline h-4 w-4 -translate-y-px text-saffron" aria-hidden="true" />{t("Referred by a friend (code")}{' '}<span className="font-mono">{referralCode}</span>{t(") — sign up to get your welcome bonus!")}
               </p>
             )}
 

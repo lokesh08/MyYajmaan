@@ -149,8 +149,8 @@ export default function AdminAuditPage() {
                 onClick={() => setSelectedEvent(event)}
                 className="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-amber-50/60"
               >
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base ${style.badge}`}>
-                  {style.icon}
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${style.badge}`}>
+                  <style.icon className="h-4 w-4" aria-hidden="true" />
                 </span>
 
                 <div className="min-w-0 flex-1">

@@ -9,6 +9,7 @@ import { browsePandits, getMyDefaultLocation } from "../services/pandits";
 import { listMyAddresses } from "../services/clientApi";
 import { addressLocationParams, roundCoord, travelGroup } from "../utils/travel";
 import { t } from "../i18n";
+import { LocateFixed, MapPin } from "lucide-react";
 
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -205,8 +206,8 @@ export default function PanditsListPage() {
         {/* Location */}
         <div className="mt-5 rounded-2xl border border-amber-200 bg-white p-3 shadow-sm sm:p-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 text-lg" aria-hidden="true">
-              📍
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-orange-100 text-maroon" aria-hidden="true">
+              <MapPin className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
               {resolvingDefault ? (
@@ -423,7 +424,7 @@ function LocationChooser({ canUseAddresses, hasLocation, onChoose, onClose }) {
           disabled={locating}
           className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-maroon hover:bg-amber-50 disabled:opacity-60"
         >
-          {locating ? t("Locating...") : t("📍 Use my current location")}
+          <span className="inline-flex items-center gap-1.5"><LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />{locating ? t("Locating...") : t("Use my current location")}</span>
         </button>
         <span className="text-xs text-slate-400">{t("or")}</span>
         <form onSubmit={choosePin} className="flex items-center gap-2">

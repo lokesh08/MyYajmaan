@@ -10,6 +10,7 @@ import { addressLocationParams, isBookable, travelCharge } from '../utils/travel
 import { getBookingDraft, saveBookingDraft } from '../utils/bookingFlowStorage';
 import { missingStepPath, resolveBookingData, stepNumber } from '../utils/bookingSteps';
 import { t } from "../i18n";
+import { Star, UserRound } from "lucide-react";
 
 export default function SelectPandit() {
   const { state } = useLocation();
@@ -190,7 +191,7 @@ export default function SelectPandit() {
           >
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-maroon to-saffron text-xl font-semibold text-white">👳</div>
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-maroon to-saffron text-white"><UserRound className="h-7 w-7" aria-hidden="true" /></div>
                 <div>
                   <p className="font-semibold">{p.name}</p>
                   <p className="text-sm text-slate-500">
@@ -203,7 +204,7 @@ export default function SelectPandit() {
                 <div className="text-right">
                   {p.price != null ? <p className="font-semibold text-maroon">₹{p.price}</p> : null}
                   {travelCharge(p.travel) > 0 ? <p className="text-xs text-sky-700">{t("+₹{charge} travel", { charge: travelCharge(p.travel) })}</p> : null}
-                  <p className="text-sm text-amber-500">⭐ {p.rating ?? '-'}</p>
+                  <p className="inline-flex items-center gap-1 text-sm text-amber-500"><Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />{p.rating ?? '-'}</p>
                   <OutsideRatingBadge pandit={p} className="mt-1" />
                 </div>
                 {bookable ? (

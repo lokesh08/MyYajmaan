@@ -1,16 +1,17 @@
 import { NavLink } from "react-router-dom";
 import { optimizedImage } from "../../utils/image";
 import { t } from "../../i18n";
+import { CalendarDays, Gift, House, Inbox, LogOut, MapPin, Settings, UserRound, Wallet, X } from "lucide-react";
 
 const MENU_ITEMS = [
-  { label: "Dashboard", to: "/dashboard", icon: "🏠" },
-  { label: "My Profile", to: "/dashboard/profile", icon: "🧑" },
-  { label: "My Bookings", to: "/dashboard/bookings", icon: "📅" },
-  { label: "My Wallet", to: "/dashboard/wallet", icon: "💰" },
-  { label: "Messaging Center", to: "/dashboard/messages", icon: "📥" },
-  { label: "Refer & Earn", to: "/dashboard/refer", icon: "🎁" },
-  { label: "Addresses", to: "/dashboard/addresses", icon: "📍" },
-  { label: "Settings", to: "/dashboard/settings", icon: "⚙️" },
+  { label: "Dashboard", to: "/dashboard", icon: <House className="h-4 w-4" /> },
+  { label: "My Profile", to: "/dashboard/profile", icon: <UserRound className="h-4 w-4" /> },
+  { label: "My Bookings", to: "/dashboard/bookings", icon: <CalendarDays className="h-4 w-4" /> },
+  { label: "My Wallet", to: "/dashboard/wallet", icon: <Wallet className="h-4 w-4" /> },
+  { label: "Messaging Center", to: "/dashboard/messages", icon: <Inbox className="h-4 w-4" /> },
+  { label: "Refer & Earn", to: "/dashboard/refer", icon: <Gift className="h-4 w-4" /> },
+  { label: "Addresses", to: "/dashboard/addresses", icon: <MapPin className="h-4 w-4" /> },
+  { label: "Settings", to: "/dashboard/settings", icon: <Settings className="h-4 w-4" /> },
 ];
 
 export default function ClientSidebar({ open = false, onClose, onLogout }) {
@@ -41,7 +42,7 @@ export default function ClientSidebar({ open = false, onClose, onLogout }) {
             aria-label={t("Close menu")}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-maroon md:hidden"
           >
-            ✕
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -70,7 +71,7 @@ export default function ClientSidebar({ open = false, onClose, onLogout }) {
             onClick={onLogout}
             className="interactive-button flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50"
           >
-            <span aria-hidden="true">🚪</span>
+            <LogOut className="h-4 w-4" aria-hidden="true" />
             {t("Logout")}
           </button>
         </div>

@@ -80,7 +80,7 @@ export default function PanditDashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-2xl font-semibold text-maroon">{t("Welcome,")}{' '}{displayName || t("Pandit Ji")} 🙏</h1>
+        <h1 className="font-serif text-2xl font-semibold text-maroon">{t("Welcome,")}{' '}{displayName || t("Pandit Ji")}</h1>
         <p className="text-sm text-slate-500">{t("Here's an overview of your bookings and earnings.")}</p>
       </div>
 

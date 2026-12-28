@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { t } from "../../i18n";
+import { DiyaIcon } from "../icons/SacredIcons";
 
 const PUJAS_MIN = 2;
 const PUJAS_MAX = 30;
@@ -112,7 +113,7 @@ export default function EarningsCalculatorCard({ ctaLabel = "Register as Pandit 
         </div>
 
         <h2 className="mt-2 font-serif text-2xl font-semibold text-maroon sm:text-3xl">
-          {t("Calculate Your Earnings Potential 🪔")}
+          <span className="inline-flex items-center gap-2">{t("Calculate Your Earnings Potential")}<DiyaIcon className="h-7 w-7 text-saffron" /></span>
         </h2>
         <p className="mt-1 text-sm text-slate-500">{t("See what you could earn performing pujas with MyYajmaan.")}</p>
 

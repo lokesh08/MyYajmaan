@@ -1,3 +1,4 @@
+import { Check, CircleAlert, Info } from "lucide-react";
 export default function ThemeNotice({ type = 'info', title, message }) {
   const styles = {
     info: 'border-amber-200 bg-amber-50 text-slate-700',
@@ -6,9 +7,9 @@ export default function ThemeNotice({ type = 'info', title, message }) {
   };
 
   const icon = {
-    info: '✦',
-    success: '✓',
-    error: '!',
+    info: <Info className="h-4 w-4" aria-hidden="true" />,
+    success: <Check className="h-4 w-4" aria-hidden="true" />,
+    error: <CircleAlert className="h-4 w-4" aria-hidden="true" />,
   }[type];
 
   return (

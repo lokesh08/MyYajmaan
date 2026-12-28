@@ -8,6 +8,7 @@ import iconUrl from 'leaflet/dist/images/marker-icon.png';
 import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
 import { t } from "../i18n";
+import { Star } from "lucide-react";
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -74,7 +75,7 @@ export default function PanditMap({ pandits, userLoc, selectedId, onMarkerClick 
           <Popup>
             <div>
               <strong>{p.name}</strong><br/>
-              {p.rating ? <>⭐ {Number(p.rating).toFixed(1)}<br/></> : null}
+              {p.rating ? <><span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Star size={13} fill="#f59e0b" color="#f59e0b" aria-hidden="true" />{Number(p.rating).toFixed(1)}</span><br/></> : null}
               {p.address && <>{p.address}<br/></>}
               {formatPrice(p.price)}
             </div>
