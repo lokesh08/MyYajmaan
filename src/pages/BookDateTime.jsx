@@ -12,6 +12,8 @@ import useFestivalDates from '../hooks/useFestivalDates';
 import { checkFestivalDate, localToday, nextFestival } from '../utils/festivalDates';
 import { PanditTimeWarning } from '../components/PreferredPanditDialogs';
 import { findNextAvailableSlot, isPanditAvailable } from '../utils/panditAvailability';
+import { Sparkles } from "lucide-react";
+import { DiyaIcon } from "../components/icons/SacredIcons";
 
 const DEFAULT_MIN_LEAD_HOURS = 6;
 
@@ -316,7 +318,7 @@ export default function BookDateTime() {
         {upcomingFestival && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
             <span className="text-slate-700">
-              🪔 {t("Recommended date for {festival}", { festival: upcomingFestival.title })}:{' '}
+              <DiyaIcon className="mr-1 inline h-4 w-4 -translate-y-px text-saffron" />{t("Recommended date for {festival}", { festival: upcomingFestival.title })}:{' '}
               <strong className="text-maroon">
                 {upcomingFestival.end_date
                   ? t("{start} to {end}", { start: formatFestivalDate(upcomingFestival.start_date), end: formatFestivalDate(upcomingFestival.end_date) })
@@ -374,7 +376,7 @@ export default function BookDateTime() {
                           onClick={() => chooseSlot(s)}
                           className={`min-h-[44px] rounded-full px-3 py-2 text-sm font-medium transition ${selectable ? (selectedSlot?.id === s.id ? 'bg-maroon text-white shadow-sm' : panditBusy ? 'border border-dashed border-slate-300 bg-white text-slate-400 hover:border-maroon hover:text-maroon' : 'border border-amber-200 bg-white text-slate-700 hover:border-maroon hover:text-maroon') : 'cursor-not-allowed bg-gray-100 text-gray-400'}`}
                         >
-                          {s.time} {s.shubh ? '✨' : ''}
+                          <span className="inline-flex items-center gap-1">{s.time}{s.shubh ? <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-label={t("Shubh time")} /> : null}</span>
                         </button>
                       );
                     })}

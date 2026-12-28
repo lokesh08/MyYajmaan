@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 
 import { t } from "../i18n";
+import { House } from "lucide-react";
 
 // Desktop header account button: avatar initial (+ first name on wide
 // screens) opening a small menu with the full name, role, Dashboard and
@@ -119,7 +120,7 @@ export default function AccountMenu({ userName, roleLabel, dashboard, onLogout }
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-amber-50 hover:text-maroon"
               >
-                <span aria-hidden="true">🏠</span>
+                <House className="h-4 w-4" aria-hidden="true" />
                 {t(dashboard.label)}
               </Link>
               <button

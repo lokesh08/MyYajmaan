@@ -8,6 +8,7 @@ import {
 } from "../services/outsideReviews";
 import { showError, showSuccess } from "../utils/toaster";
 import { t } from "../i18n";
+import { X } from "lucide-react";
 
 const RATING_WORDS = ["", "Poor", "Below average", "Good", "Very good", "Excellent"];
 
@@ -148,7 +149,7 @@ export default function OutsideReviewDialog({ open, pandit, onClose, onDone }) {
                   className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-xs text-white"
                   aria-label={t("Remove photo")}
                 >
-                  ✕
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             ))}

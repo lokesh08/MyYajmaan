@@ -15,6 +15,7 @@ import {
 import { showError, showSuccess } from "../../utils/toaster";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { t } from "../../i18n";
+import { Bell, SquarePen, X } from "lucide-react";
 
 const TABS = [
   { key: "inbox", label: "Inbox" },
@@ -329,7 +330,7 @@ export default function MessagingCenterPage({ portal }) {
           onClick={startCompose}
           className="interactive-button rounded-full bg-maroon px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-maroon"
         >
-          {t("✎ Compose")}
+          <span className="inline-flex items-center gap-1.5"><SquarePen className="h-4 w-4" aria-hidden="true" />{t("Compose")}</span>
         </button>
       </div>
 
@@ -378,7 +379,7 @@ export default function MessagingCenterPage({ portal }) {
                   }`}
                 >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${item.kind === "message" ? "bg-gradient-to-br from-amber-100 to-orange-100 text-maroon" : "bg-slate-100 text-slate-500"}`}>
-                    {item.kind === "message" ? initials(item.from_name) : "🔔"}
+                    {item.kind === "message" ? initials(item.from_name) : <Bell className="h-4 w-4" aria-hidden="true" />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
@@ -430,7 +431,7 @@ export default function MessagingCenterPage({ portal }) {
                     onClick={() => setDeleteTarget(item)}
                     className="interactive-button shrink-0 rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
-                    ✕
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -463,7 +464,7 @@ export default function MessagingCenterPage({ portal }) {
           {!composing && selected?.kind === "inbox-item" && (
             <MessageDetail
               key={`inbox-${selected.data.kind}-${selected.data.id}`}
-              avatar={selected.data.kind === "message" ? initials(selected.data.from_name) : "🔔"}
+              avatar={selected.data.kind === "message" ? initials(selected.data.from_name) : <Bell className="h-5 w-5" aria-hidden="true" />}
               title={t(selected.data.title)}
               meta={<>{t("From:")}{' '}<span className="font-semibold text-slate-700">{selected.data.from_name}</span></>}
               when={selected.data.created_at}

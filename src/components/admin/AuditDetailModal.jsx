@@ -16,8 +16,8 @@ export default function AuditDetailModal({ event, open, onClose }) {
     <Modal open={open} onClose={onClose} title="Audit Event Details" size="md">
       <div className="space-y-4 text-sm">
         <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4">
-          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg ${style.badge}`}>
-            {style.icon}
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${style.badge}`}>
+            <style.icon className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
             <p className="font-serif text-lg font-semibold text-maroon">{label}</p>

@@ -7,6 +7,7 @@ import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
 import shadowUrl from "leaflet/dist/images/marker-shadow.png";
 
 import { t } from "../i18n";
+import { LocateFixed } from "lucide-react";
 
 const pinIcon = L.icon({ iconUrl, iconRetinaUrl, shadowUrl, iconSize: [25, 41], iconAnchor: [12, 41] });
 
@@ -170,7 +171,7 @@ export default function LocationPicker({ value, onChange, onSearch, hint, height
           disabled={locating}
           className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 font-semibold text-maroon hover:bg-amber-50 disabled:opacity-60"
         >
-          {locating ? t("Locating...") : t("📍 Use my current location")}
+          <span className="inline-flex items-center gap-1.5"><LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />{locating ? t("Locating...") : t("Use my current location")}</span>
         </button>
         {value ? (
           <>

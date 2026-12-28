@@ -3,6 +3,7 @@ import { haversineDistance } from '../utils/geo';
 import { panditPlaceholderImage } from '../constants/visualAssets';
 import { optimizedImage } from "../utils/image";
 import { t } from "../i18n";
+import { Star } from "lucide-react";
 
 function formatPrice(price) {
   if (price === null || price === undefined || price === '') return null;
@@ -57,7 +58,7 @@ export default function PanditList({ pandits, userLoc, query, selectedId, onSele
             <div className="info">
               <div className="name">{p.name}</div>
               <div className="meta">
-                <span className="rating" aria-label={t("Rating {v0}", { v0: p.rating || 'not available' })}>⭐ {p.rating ? Number(p.rating).toFixed(1) : '-'}</span>
+                <span className="rating" aria-label={t("Rating {v0}", { v0: p.rating || 'not available' })}><span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />{p.rating ? Number(p.rating).toFixed(1) : '-'}</span></span>
                 <span className="distance">{p.distanceKm !== Infinity ? t("{v0} km away", { v0: p.distanceKm.toFixed(1) }) : ''}</span>
               </div>
               {p.address && <div className="address">{p.address}</div>}

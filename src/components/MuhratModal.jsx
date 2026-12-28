@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Modal from './Modal';
 import { t } from "../i18n";
 import './modals.css';
+import { BadgePercent, CalendarClock, Sparkles } from "lucide-react";
 
 function formatDateTime(iso) {
   if (!iso) return '-';
@@ -102,8 +103,8 @@ export default function MuhratModal({ open, onClose, muhrat }) {
     <Modal open={open} onClose={onClose} title={title} size="md" headerClassName="modal-header-themed">
       <div className="space-y-4">
         <div className="-mx-[18px] -mt-4 mb-1 flex items-center gap-3 bg-gradient-to-br from-maroon-deeper via-maroon to-maroon-light px-[18px] pb-5 pt-4 text-white">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-2xl">
-            🪔
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-gold">
+            <Sparkles className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-amber-100">
@@ -127,13 +128,13 @@ export default function MuhratModal({ open, onClose, muhrat }) {
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-amber-200 bg-cream p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("📅 Date & Time")}</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><CalendarClock className="h-4 w-4 text-saffron" aria-hidden="true" />{t("Date & Time")}</p>
             <p className="mt-1.5 font-semibold text-maroon">{startAt ? formatDateTime(startAt) : t("To be announced")}</p>
             {endAt && <p className="mt-0.5 text-xs text-slate-500">{t("Until")}{' '}{formatDateTime(endAt)}</p>}
           </div>
 
           <div className="rounded-2xl border border-amber-200 bg-gradient-to-br from-parchment-200 to-white p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("🎁 Discount")}</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><BadgePercent className="h-4 w-4 text-saffron" aria-hidden="true" />{t("Discount")}</p>
             <p className="mt-1.5 font-serif text-3xl font-bold text-saffron">{discountLabel}</p>
           </div>
         </div>
@@ -147,7 +148,7 @@ export default function MuhratModal({ open, onClose, muhrat }) {
 
         {pujaDiscounts.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("✨ Puja-wise Offers")}</p>
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><Sparkles className="h-4 w-4 text-saffron" aria-hidden="true" />{t("Puja-wise Offers")}</p>
             <div className="grid gap-2">
               {pujaDiscounts.map((row, index) => {
                 const { title: pujaTitle, amount } = formatPujaDiscount(row);

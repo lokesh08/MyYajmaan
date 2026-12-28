@@ -6,6 +6,7 @@ import { useClientPortal } from "../../context/ClientPortalContext";
 import { getMyBookingCounts, getMyClientWallet, listMyClientBookings } from "../../services/clientApi";
 import { t } from "../../i18n";
 import { telLink, whatsappLink } from "../../utils/contact";
+import { MessageCircle, Phone } from "lucide-react";
 
 function StatCard({ label, value, accent = "text-maroon", to }) {
   const content = (
@@ -58,7 +59,7 @@ function PanditContact({ booking, customerName }) {
         title={t("Call {name}", { name: booking.pandit_name || t("Pandit Ji") })}
         className="interactive-button inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50"
       >
-        <span aria-hidden="true">📞</span> {t("Call")}
+        <Phone className="h-3.5 w-3.5" aria-hidden="true" /> {t("Call")}
       </a>
       <a
         href={chat}
@@ -67,7 +68,7 @@ function PanditContact({ booking, customerName }) {
         title={t("Chat with {name} on WhatsApp", { name: booking.pandit_name || t("Pandit Ji") })}
         className="interactive-button inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
       >
-        <span aria-hidden="true">💬</span> {t("WhatsApp")}
+        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> {t("WhatsApp")}
       </a>
     </div>
   );
@@ -103,7 +104,7 @@ export default function ClientDashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-2xl font-semibold text-maroon">{t("Welcome,")}{' '}{profile?.full_name || "there"} 🙏</h1>
+        <h1 className="font-serif text-2xl font-semibold text-maroon">{t("Welcome,")}{' '}{profile?.full_name || "there"}</h1>
         <p className="text-sm text-slate-500">{t("Here's an overview of your pujas and wallet.")}</p>
       </div>
 

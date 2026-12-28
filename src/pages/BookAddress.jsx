@@ -14,6 +14,7 @@ import { showError, showSuccess } from '../utils/toaster';
 import { getPanditTravelQuote } from '../services/pandits';
 import { addressLocationParams, formatDistance, isBookable, travelCharge } from '../utils/travel';
 import { t } from "../i18n";
+import { CircleX } from "lucide-react";
 
 const LocationPicker = lazy(() => import('../components/LocationPicker'));
 
@@ -472,7 +473,7 @@ function AddressTravelNote({ pandit, travel }) {
     return <span className="mt-1 block text-xs font-semibold text-sky-700">✓ {t("{name} travels here · {distance} · +₹{charge} travel", { name: pandit.name, distance, charge: travelCharge(travel) })}</span>;
   }
   if (travel.status === 'not_travelling' || travel.status === 'out_of_range') {
-    return <span className="mt-1 block text-xs font-semibold text-rose-600">✗ {t("{name} doesn't travel here ({distance})", { name: pandit.name, distance })}</span>;
+    return <span className="mt-1 block text-xs font-semibold text-rose-600"><CircleX className="mr-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />{t("{name} doesn't travel here ({distance})", { name: pandit.name, distance })}</span>;
   }
   return null;
 }

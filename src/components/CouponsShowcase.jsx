@@ -4,6 +4,7 @@ import Modal from "./Modal";
 import { listActiveCoupons } from "../services/coupons";
 import { showSuccess } from "../utils/toaster";
 import { t } from "../i18n";
+import { Gift } from "lucide-react";
 
 function formatDiscount(coupon) {
   if (coupon.discount_type === "percentage") {
@@ -88,7 +89,7 @@ export default function CouponsShowcase({ variant = "banner", onSelectCode }) {
             className="interactive-button flex w-full flex-wrap items-center justify-between gap-4 rounded-[1.4rem] border border-amber-200 bg-gradient-to-r from-maroon via-maroon to-saffron px-5 py-5 text-left text-white shadow-lift sm:px-8"
           >
             <span className="flex items-center gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-2xl">🎁</span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15"><Gift className="h-6 w-6" aria-hidden="true" /></span>
               <span>
                 <span className="block font-serif text-xl font-semibold">{t("Available Coupons")}</span>
                 <span className="mt-0.5 block text-sm text-amber-50">

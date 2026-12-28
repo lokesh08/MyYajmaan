@@ -5,6 +5,8 @@ import { useAuth } from "../context/AuthContext";
 import { formatRupees, getTier, useAnimatedNumber } from "./pandit/EarningsCalculatorCard";
 import { showInfo } from "../utils/toaster";
 import { t } from "../i18n";
+import { BadgeCheck, BellRing, ClipboardPen } from "lucide-react";
+import { OmIcon } from "./icons/SacredIcons";
 
 // Home page "Become a Pandit Ji" card: the joining bonus, a quick
 // "more pujas, more earnings" estimate and the three steps to join.
@@ -21,9 +23,9 @@ const PUJAS_MIN = 2;
 const PUJAS_MAX = 30;
 
 const STEPS = [
-  { icon: "📝", label: "Register" },
-  { icon: "🪪", label: "Get verified" },
-  { icon: "🔔", label: "Receive bookings" },
+  { icon: <ClipboardPen className="h-4 w-4" />, label: "Register" },
+  { icon: <BadgeCheck className="h-4 w-4" />, label: "Get verified" },
+  { icon: <BellRing className="h-4 w-4" />, label: "Receive bookings" },
 ];
 
 export default function PanditJoinBenefits() {
@@ -50,7 +52,7 @@ export default function PanditJoinBenefits() {
     <div className="flex flex-col rounded-[1.1rem] border border-amber-200 bg-white p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-saffron">🪔 {t("For Pandit Ji")}</p>
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-saffron"><OmIcon className="text-sm tracking-normal" />{t("For Pandit Ji")}</p>
           <h2 className="font-serif text-lg font-semibold text-maroon">{t("Grow your seva with MyYajmaan")}</h2>
         </div>
         <Link

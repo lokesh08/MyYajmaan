@@ -14,6 +14,8 @@ import {
   isNowIn,
   pickChoghadiya,
 } from "../utils/panchangView";
+import { CalendarDays, Flower2, MapPin, Moon, Sparkles, Star, Sunrise, Sunset, TriangleAlert } from "lucide-react";
+import { OmIcon } from "./icons/SacredIcons";
 
 // Home page "Today's Panchang": tithi, nakshatra, yoga, sunrise/sunset
 // and the day's key muhurtas for the visitor's city, calculated by our
@@ -38,7 +40,7 @@ function storeCity(city) {
 function Tile({ icon, label, value, sub, tag, highlight = false }) {
   return (
     <div className={`flex flex-col items-center justify-center rounded-2xl border px-2 py-3 text-center shadow-sm ${highlight ? "border-amber-300 bg-gradient-to-b from-amber-50 to-white" : "border-amber-100 bg-white"}`}>
-      <span aria-hidden="true" className="text-2xl leading-none">{icon}</span>
+      <span aria-hidden="true" className="flex h-7 items-center leading-none text-saffron">{icon}</span>
       <span className="mt-1.5 text-xs font-semibold text-saffron">{label}</span>
       <span className="mt-0.5 font-serif text-base font-semibold leading-tight text-maroon sm:text-lg">{value}</span>
       {tag && <span className="mt-1.5 rounded-full bg-maroon px-3 py-0.5 text-xs font-bold text-white shadow-sm">{tag}</span>}
@@ -51,7 +53,7 @@ function TimingTile({ icon, title, value, note, badge, tone = "good" }) {
   const ring = tone === "bad" ? "border-rose-100" : "border-amber-100";
   return (
     <div className={`flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 shadow-sm ${ring}`}>
-      <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl ${tone === "bad" ? "bg-rose-50" : "bg-amber-50"}`}>{icon}</span>
+      <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${tone === "bad" ? "bg-rose-50 text-rose-600" : "bg-amber-50 text-saffron"}`}>{icon}</span>
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-maroon">
           {title}
@@ -149,8 +151,8 @@ export default function PanchangCard() {
 
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-saffron to-marigold text-2xl text-white shadow-md">
-            🗓️
+          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-saffron to-marigold text-white shadow-md">
+            <CalendarDays className="h-6 w-6" />
           </span>
           <div>
             <h2 id="panchang-title" className="flex flex-wrap items-center gap-2 font-serif text-xl font-semibold text-maroon sm:text-2xl">
@@ -168,7 +170,7 @@ export default function PanchangCard() {
         </div>
 
         <label className="flex items-center gap-1.5 rounded-full border border-maroon/30 bg-white px-3 py-1.5 shadow-sm">
-          <span aria-hidden="true">📍</span>
+          <MapPin aria-hidden="true" className="h-4 w-4 text-maroon" />
           <span className="sr-only">{t("City")}</span>
           <select
             value={city}
@@ -194,17 +196,17 @@ export default function PanchangCard() {
         <>
           <div className="relative mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Tile
-              icon="📅"
+              icon={<CalendarDays className="h-6 w-6" />}
               label={t(data.weekday)}
               value={day.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
-              tag={masaLabel ? `🕉️ ${masaLabel}` : null}
+              tag={masaLabel ? <span className="inline-flex items-center gap-1"><OmIcon className="text-xs" />{masaLabel}</span> : null}
               highlight
             />
-            <Tile icon="🌙" label={t("Tithi")} value={t(data.tithi.name)} sub={`${t(`${data.tithi.paksha} Paksha`)} · ${until(data.tithi.ends_at)}`} />
-            <Tile icon="✨" label={t("Nakshatra")} value={t(data.nakshatra.name)} sub={until(data.nakshatra.ends_at)} />
-            <Tile icon="🪷" label={t("Yoga")} value={t(data.yoga.name)} sub={until(data.yoga.ends_at)} />
-            <Tile icon="🌅" label={t("Sunrise")} value={formatPanchangTime(data.sunrise)} />
-            <Tile icon="🌇" label={t("Sunset")} value={formatPanchangTime(data.sunset)} />
+            <Tile icon={<Moon className="h-6 w-6" />} label={t("Tithi")} value={t(data.tithi.name)} sub={`${t(`${data.tithi.paksha} Paksha`)} · ${until(data.tithi.ends_at)}`} />
+            <Tile icon={<Sparkles className="h-6 w-6" />} label={t("Nakshatra")} value={t(data.nakshatra.name)} sub={until(data.nakshatra.ends_at)} />
+            <Tile icon={<Flower2 className="h-6 w-6" />} label={t("Yoga")} value={t(data.yoga.name)} sub={until(data.yoga.ends_at)} />
+            <Tile icon={<Sunrise className="h-6 w-6" />} label={t("Sunrise")} value={formatPanchangTime(data.sunrise)} />
+            <Tile icon={<Sunset className="h-6 w-6" />} label={t("Sunset")} value={formatPanchangTime(data.sunset)} />
           </div>
 
           <div className="relative my-5 flex items-center gap-3">
@@ -215,7 +217,7 @@ export default function PanchangCard() {
 
           <div className="relative grid gap-3 md:grid-cols-3">
             <TimingTile
-              icon="⭐"
+              icon={<Star className="h-5 w-5" />}
               title={t("Abhijit Muhurta")}
               value={formatPanchangSpan(abhijit)}
               note={abhijit?.applicable === false ? t("Not observed on Wednesdays") : null}
@@ -223,14 +225,14 @@ export default function PanchangCard() {
             />
             {choghadiya && (
               <TimingTile
-                icon="🕉️"
+                icon={<OmIcon className="text-xl" />}
                 title={t("{name} Choghadiya", { name: t(choghadiya.name) })}
                 value={formatPanchangSpan(choghadiya)}
                 badge={choghadiya.isNow ? t("Now") : null}
               />
             )}
             <TimingTile
-              icon="⚠️"
+              icon={<TriangleAlert className="h-5 w-5" />}
               title={t("Rahu Kaal")}
               value={formatPanchangSpan(rahu)}
               note={t("Avoid starting new work")}

@@ -5,6 +5,7 @@ import Seo from "../components/Seo";
 import { faqSchema } from "../seo/structuredData";
 import { optimizedImage } from "../utils/image";
 import { t } from "../i18n";
+import { Mail, MessageCircle, Phone } from "lucide-react";
 
 const topics = [
   {
@@ -82,9 +83,9 @@ export default function HelpCenterPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-saffron">{t("Contact Us")}</p>
             <h2 className="mt-2 font-serif text-2xl font-semibold text-maroon">{t("We are here for you")}</h2>
             <div className="mt-6 grid gap-5 text-sm text-slate-600">
-              <div className="flex gap-3"><span className="text-xl text-saffron">☎</span><div><p className="font-semibold text-slate-800">{t("Call Us")}</p><p className="mt-1">+91 91663 44113</p><p>{t("9 AM - 6 PM")}</p></div></div>
-              <div className="flex gap-3"><span className="text-xl text-saffron">◌</span><div><p className="font-semibold text-slate-800">{t("WhatsApp")}</p><p className="mt-1">+91 91663 44113</p></div></div>
-              <div className="flex gap-3"><span className="text-xl text-saffron">✉</span><div><p className="font-semibold text-slate-800">{t("Email Us")}</p><p className="mt-1 break-all">{t("support@myyajmaan.com")}</p></div></div>
+              <div className="flex gap-3"><Phone className="mt-0.5 h-5 w-5 shrink-0 text-saffron" aria-hidden="true" /><div><p className="font-semibold text-slate-800">{t("Call Us")}</p><p className="mt-1">+91 91663 44113</p><p>{t("9 AM - 6 PM")}</p></div></div>
+              <div className="flex gap-3"><MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-saffron" aria-hidden="true" /><div><p className="font-semibold text-slate-800">{t("WhatsApp")}</p><p className="mt-1">+91 91663 44113</p></div></div>
+              <div className="flex gap-3"><Mail className="mt-0.5 h-5 w-5 shrink-0 text-saffron" aria-hidden="true" /><div><p className="font-semibold text-slate-800">{t("Email Us")}</p><p className="mt-1 break-all">{t("support@myyajmaan.com")}</p></div></div>
             </div>
           </aside>
         </div>

@@ -26,7 +26,7 @@ export default function AdminTopbar({ adminName, onMenuClick }) {
         </button>
 
         <div>
-          <p className="font-serif text-lg font-semibold text-maroon sm:text-xl">Welcome, {adminName} 👋</p>
+          <p className="font-serif text-lg font-semibold text-maroon sm:text-xl">Welcome, {adminName}</p>
           <p className="text-xs text-slate-500 sm:text-sm">Here's what's happening today</p>
         </div>
       </div>

@@ -1,16 +1,18 @@
 import { NavLink } from "react-router-dom";
 import { optimizedImage } from "../../utils/image";
 import { t } from "../../i18n";
+import { CalendarDays, Camera, House, Inbox, MessageSquareText, UserRound, Wallet, X } from "lucide-react";
+import { DiyaIcon } from "../icons/SacredIcons";
 
 const MENU_ITEMS = [
-  { label: "Dashboard", to: "/pandit/dashboard", icon: "🏠" },
-  { label: "My Profile", to: "/pandit/profile", icon: "🧑" },
-  { label: "My Pujas", to: "/pandit/pujas", icon: "🪔" },
-  { label: "Manage Bookings", to: "/pandit/bookings", icon: "📅" },
-  { label: "Upload Photos", to: "/pandit/photos", icon: "📷" },
-  { label: "Feedback for Admin", to: "/pandit/feedback", icon: "💬" },
-  { label: "Messaging Center", to: "/pandit/messages", icon: "📥" },
-  { label: "My Wallet", to: "/pandit/wallet", icon: "💰" },
+  { label: "Dashboard", to: "/pandit/dashboard", icon: <House className="h-4 w-4" /> },
+  { label: "My Profile", to: "/pandit/profile", icon: <UserRound className="h-4 w-4" /> },
+  { label: "My Pujas", to: "/pandit/pujas", icon: <DiyaIcon className="h-4 w-4" /> },
+  { label: "Manage Bookings", to: "/pandit/bookings", icon: <CalendarDays className="h-4 w-4" /> },
+  { label: "Upload Photos", to: "/pandit/photos", icon: <Camera className="h-4 w-4" /> },
+  { label: "Feedback for Admin", to: "/pandit/feedback", icon: <MessageSquareText className="h-4 w-4" /> },
+  { label: "Messaging Center", to: "/pandit/messages", icon: <Inbox className="h-4 w-4" /> },
+  { label: "My Wallet", to: "/pandit/wallet", icon: <Wallet className="h-4 w-4" /> },
 ];
 
 export default function PanditSidebar({ open = false, onClose }) {
@@ -45,7 +47,7 @@ export default function PanditSidebar({ open = false, onClose }) {
             aria-label={t("Close menu")}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-50 hover:text-maroon md:hidden"
           >
-            ✕
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 

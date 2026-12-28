@@ -1,5 +1,6 @@
 import { setReviewStatus } from "../../services/adminApi";
 import { showError } from "../../utils/toaster";
+import { Camera } from "lucide-react";
 
 const STATUS_STYLES = {
   published: "bg-emerald-100 text-emerald-700",
@@ -71,8 +72,8 @@ export default function TestimonialsTable({ reviews = [], onView, onStatusChange
               <td className="max-w-xs px-4 py-3 text-slate-600">
                 <p className="truncate">{review.comment}</p>
                 {review.photo_urls?.length > 0 && (
-                  <span className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-maroon">
-                    📷 {review.photo_urls.length}
+                  <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-maroon">
+                    <Camera className="h-3.5 w-3.5" aria-hidden="true" />{review.photo_urls.length}
                   </span>
                 )}
               </td>

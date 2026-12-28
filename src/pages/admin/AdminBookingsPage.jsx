@@ -11,6 +11,7 @@ import {
   reassignAdminBooking,
 } from "../../services/adminApi";
 import { showError, showSuccess } from "../../utils/toaster";
+import { MapPin } from "lucide-react";
 
 const STATUS_OPTIONS = [
   { key: "all", label: "All" },
@@ -181,9 +182,9 @@ function AddressCard({ booking }) {
           target="_blank"
           rel="noreferrer"
           title="Open this address in Google Maps"
-          className="interactive-button rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50"
+          className="interactive-button inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50"
         >
-          📍 View on Map
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" />View on Map
         </a>
         <button
           type="button"

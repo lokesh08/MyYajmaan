@@ -8,13 +8,15 @@ import { useAuth } from "../context/AuthContext";
 import { showInfo } from "../utils/toaster";
 import { t } from "../i18n";
 import PanditJoinBenefits from "./PanditJoinBenefits";
+import { BadgeCheck, Gift, Headset, IndianRupee, Link2, Share2, ShieldCheck, Smartphone, Sparkles, UserPlus, Wallet } from "lucide-react";
+import { DiyaIcon } from "./icons/SacredIcons";
 
 // "Why Choose Our Pandit Ji" -- icon, title, one line of detail.
 const PROMISES = [
-  { icon: "🛡️", title: "Verified & Experienced", detail: "Our Pandit Ji are profile verified and experienced." },
-  { icon: "₹", title: "Fair & Transparent Pricing", detail: "No hidden charges, clear dakshina and puja cost." },
-  { icon: "📱", title: "Convenient Booking", detail: "Book online anytime, from anywhere." },
-  { icon: "🎧", title: "Easy Booking & Support", detail: "Get help from our support team whenever you need." },
+  { icon: <ShieldCheck className="h-5 w-5" />, title: "Verified & Experienced", detail: "Our Pandit Ji are profile verified and experienced." },
+  { icon: <IndianRupee className="h-5 w-5" />, title: "Fair & Transparent Pricing", detail: "No hidden charges, clear dakshina and puja cost." },
+  { icon: <Smartphone className="h-5 w-5" />, title: "Convenient Booking", detail: "Book online anytime, from anywhere." },
+  { icon: <Headset className="h-5 w-5" />, title: "Easy Booking & Support", detail: "Get help from our support team whenever you need." },
 ];
 
 function formatCountdown(ms) {
@@ -152,7 +154,7 @@ export default function HomeWithModals() {
           className="flex items-center justify-between gap-2 rounded-xl lg:col-span-3 lg:px-4 border border-amber-300 bg-gradient-to-r from-amber-50 to-white px-3 py-2 text-left"
         >
           <span className="min-w-0">
-            <span className="block text-xs font-semibold text-saffron">🪔 {t("Shubh Muhurat offer live")}</span>
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-saffron"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />{t("Shubh Muhurat offer live")}</span>
             <span className="block truncate text-sm font-semibold text-maroon">{muhrat.title}</span>
           </span>
           <span className="shrink-0 text-right">
@@ -169,8 +171,8 @@ export default function HomeWithModals() {
           gradient, gold button, both reward amounts. */}
       <div className="relative flex flex-col overflow-hidden rounded-[1.1rem] bg-gradient-to-br from-maroon-deep via-maroon to-maroon-dark p-4 text-white shadow-lg ring-1 ring-gold/40">
         <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-gold/20 blur-2xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute right-3 top-2 text-5xl drop-shadow-lg">
-          🎁
+        <span aria-hidden="true" className="pointer-events-none absolute right-3 top-3 text-gold drop-shadow-lg">
+          <Gift className="h-11 w-11" strokeWidth={1.5} />
         </span>
 
         <div className="relative flex flex-1 flex-col">
@@ -182,14 +184,14 @@ export default function HomeWithModals() {
 
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div className="flex items-start gap-2 rounded-xl border border-white/20 bg-white/10 px-2.5 py-2 backdrop-blur-sm">
-              <span aria-hidden="true" className="text-lg">🔗</span>
+              <Link2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
               <span className="min-w-0">
                 <span className="block text-xs font-semibold leading-4 text-amber-50">{t("Share your unique referral")}</span>
                 <span className="block text-sm font-bold text-gold">{t("{amount} on sign-up", { amount: rewards.signupReward })}</span>
               </span>
             </div>
             <div className="flex items-start gap-2 rounded-xl border border-white/20 bg-white/10 px-2.5 py-2 backdrop-blur-sm">
-              <span aria-hidden="true" className="text-lg">💰</span>
+              <Wallet aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
               <span className="min-w-0">
                 <span className="block text-xs font-semibold leading-4 text-amber-50">{t("Get rewards on bookings")}</span>
                 <span className="block text-sm font-bold text-gold">{t("{amount} on first booking", { amount: rewards.bookingReward })}</span>
@@ -203,14 +205,14 @@ export default function HomeWithModals() {
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold/90">{t("How it works")}</p>
             <ol className="relative mt-2 space-y-3 border-l border-dashed border-gold/40 pl-5">
               {[
-                { icon: "📤", title: t("Share your link"), detail: t("Send it on WhatsApp, SMS or anywhere.") },
-                { icon: "🙋", title: t("Friend signs up"), detail: t("You earn {amount} in your wallet.", { amount: rewards.signupReward }) },
-                { icon: "🪔", title: t("Friend books their first puja"), detail: t("You earn {amount} more.", { amount: rewards.bookingReward }) },
+                { icon: <Share2 className="h-3.5 w-3.5" />, title: t("Share your link"), detail: t("Send it on WhatsApp, SMS or anywhere.") },
+                { icon: <UserPlus className="h-3.5 w-3.5" />, title: t("Friend signs up"), detail: t("You earn {amount} in your wallet.", { amount: rewards.signupReward }) },
+                { icon: <DiyaIcon className="h-3.5 w-3.5" />, title: t("Friend books their first puja"), detail: t("You earn {amount} more.", { amount: rewards.bookingReward }) },
               ].map((step) => (
                 <li key={step.title} className="relative">
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[2.05rem] top-0 flex h-7 w-7 items-center justify-center rounded-full bg-maroon-dark text-sm ring-2 ring-gold/60"
+                    className="absolute -left-[2.05rem] top-0 flex h-7 w-7 items-center justify-center rounded-full bg-maroon-dark text-gold ring-2 ring-gold/60"
                   >
                     {step.icon}
                   </span>
@@ -260,7 +262,7 @@ export default function HomeWithModals() {
           <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-3">
             {verifiedCount > 0 && (
               <p className="flex items-center gap-2 text-sm text-slate-700">
-                <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-base ring-1 ring-emerald-200">✅</span>
+                <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200"><BadgeCheck className="h-5 w-5" /></span>
                 <span>
                   <span className="font-serif text-lg font-bold text-maroon">{verifiedCount}</span>{" "}
                   {t("verified Pandit Ji ready to serve")}
