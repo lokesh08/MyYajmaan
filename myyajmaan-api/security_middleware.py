@@ -4,7 +4,7 @@ Two small, app-wide HTTP defenses that don't belong in any one router:
   - CsrfHeaderMiddleware: blocks cross-site request forgery against the
     cookie-authenticated API.
   - SecurityHeadersMiddleware: baseline response headers (clickjacking,
-    MIME-sniffing, referrer leakage).
+    MIME-sniffing, referrer leakage, HTTPS-only, no active content).
 
 Wired up in main.py, added BEFORE CORSMiddleware so CORS ends up as the
 outermost layer (Starlette applies middleware in reverse of
@@ -76,4 +76,16 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # geolocation=(self): BrowsePanditsMap.jsx's "use my location"
         # needs it; every other sensitive browser API stays off.
         response.headers.setdefault("Permissions-Policy", "geolocation=(self), microphone=(), camera=()")
+        # Browsers remember to only ever use HTTPS for this host. Sent on
+        # HTTPS responses only (uvicorn's --proxy-headers sets the scheme
+        # from the proxy's X-Forwarded-Proto), so local http:// dev is
+        # untouched.
+        if request.url.scheme == "https":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        # JSON responses are data, never pages: if one is ever opened as a
+        # document, nothing in it may load or run. Limited to JSON so the
+        # PDF invoices (browser PDF viewer) and the optional /docs pages
+        # (Swagger UI from a CDN) keep working.
+        if response.headers.get("content-type", "").startswith("application/json"):
+            response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
         return response

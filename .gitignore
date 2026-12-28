@@ -7,3 +7,6 @@ dist
 myyajmaan-api/.ephemeris/
 
 pincode_sql/
+
+# Supabase CLI working files (local demo keys, generated at `supabase start`)
+supabase/.temp/

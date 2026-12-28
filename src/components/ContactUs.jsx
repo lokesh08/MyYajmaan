@@ -141,6 +141,9 @@ export default function ContactUs() {
       .catch((error) => {
         const message = getReadableError(error);
         if (message) showError(message);
+        // Each security check can only be tried once; fetch a fresh one.
+        setCaptchaAnswer("");
+        loadCaptcha();
       })
       .finally(() => setLoading(false));
   }

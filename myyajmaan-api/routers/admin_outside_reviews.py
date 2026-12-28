@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 import outside_reviews as rules
 from audit import write_audit_log
-from db import get_public_url_for_key, service_supabase
+from db import get_public_url_for_key, sanitize_or_filter_term, service_supabase
 from notifications import notify_user
 from permissions import require_admin_roles
 
@@ -73,7 +73,9 @@ async def list_outside_reviews(
     if status in STATUSES:
         query = query.eq("status", status)
 
-    search = search.strip()
+    # Commas, dots and brackets are PostgREST filter syntax: stripped so
+    # the search text can't add its own conditions to the .or_() below.
+    search = sanitize_or_filter_term(search.strip().replace("%", ""))
     if search:
         # Match Pandit Ji or Yajmaan names, then filter the reviews to them.
         pattern = f"%{search}%"

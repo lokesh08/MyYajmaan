@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from fastapi import (
     APIRouter,
     Cookie,
+    Depends,
     HTTPException,
     Request,
     Response,
@@ -22,6 +23,7 @@ from app_settings import SKIP_AADHAR_SETTING_KEY, get_setting
 from audit import write_audit_log
 from auth import get_current_user
 from db import service_supabase
+from rate_limit import rate_limit
 from referral_utils import ensure_referral_code, find_referrer_user_id
 from routers.otp import send_signup_otps
 
@@ -601,6 +603,7 @@ async def force_logout_previous_session(
 @router.post(
     "/register",
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("register", 10, 60 * 60))],
 )
 async def register(
     payload: RegisterIn,
@@ -953,7 +956,7 @@ class SetNewPasswordIn(BaseModel):
     new_password: str
 
 
-@router.post("/set-new-password")
+@router.post("/set-new-password", dependencies=[Depends(rate_limit("set_new_password", 10, 15 * 60))])
 async def set_new_password(
     payload: SetNewPasswordIn,
     myyajmaan_pwreset: Optional[str] = Cookie(
@@ -1040,7 +1043,7 @@ class ForgotPasswordIn(BaseModel):
     email: EmailStr
 
 
-@router.post("/forgot-password")
+@router.post("/forgot-password", dependencies=[Depends(rate_limit("forgot_password", 5, 15 * 60))])
 async def forgot_password(payload: ForgotPasswordIn):
     """
     Standard self-service "forgot password" for customers and Pandit
@@ -1106,7 +1109,7 @@ class PasswordResetConfirmedIn(BaseModel):
     access_token: str
 
 
-@router.post("/password-reset-confirmed")
+@router.post("/password-reset-confirmed", dependencies=[Depends(rate_limit("password_reset_confirmed", 10, 15 * 60))])
 async def password_reset_confirmed(payload: PasswordResetConfirmedIn):
     """
     Called by the /reset-password page right after the Supabase SDK
@@ -1318,7 +1321,11 @@ async def logout(
     }
 
 
-@router.post("/pandit/register", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/pandit/register",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("pandit_register", 5, 60 * 60))],
+)
 async def register_pandit(payload: PanditRegisterIn, response: Response):
     first_name = payload.first_name.strip()
     last_name = payload.last_name.strip()

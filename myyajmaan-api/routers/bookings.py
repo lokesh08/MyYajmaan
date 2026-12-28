@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 import geo
 from typing import List, Any
-from auth import api_error, get_bearer_token
-from db import create_supabase_client_for_key, service_supabase, SUPABASE_ANON_KEY
+from auth import api_error
+from db import service_supabase
 from models import BookingIn, BookingOut
 from notifications import notify_user
 from payment_verification import (
@@ -19,14 +19,6 @@ from wallet import credit_wallet, get_active_coupon_amount
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 logger = logging.getLogger(__name__)
-
-
-def _client_for_token(token: str):
-    # Use user token if available, otherwise fall back to anon key
-    key = token or SUPABASE_ANON_KEY
-    if not key:
-        raise RuntimeError("No token or anon key available for Supabase client")
-    return create_supabase_client_for_key(key)
 
 
 def _extract_data_or_raise(resp: Any, single: bool = False):
@@ -128,10 +120,7 @@ def _booking_travel(user_id: str, payload: BookingIn) -> dict:
 async def create_booking(
     payload: BookingIn,
     user: dict = Depends(require_roles("user")),
-    token: str = Depends(get_bearer_token),
 ):
-    supabase = _client_for_token(token)
-
     # Before the payment is spent: can this Pandit Ji serve this address,
     # and was the right travel charge shown?
     travel = _booking_travel(user["id"], payload)
@@ -220,9 +209,8 @@ async def create_booking(
     # token made this depend on bookings' RLS policy resolving
     # users.auth_uid, which Supabase Cloud's default RLS on `users` can
     # silently break -- failing the insert *after* the payment was spent.
-    writer = service_supabase if service_supabase is not None else supabase
     try:
-        resp = writer.table("bookings").insert(record).execute()
+        resp = service_supabase.table("bookings").insert(record).execute()
         data = _extract_data_or_raise(resp, single=False)
         if not data:
             raise HTTPException(status_code=500, detail=api_error("BOOKING_CREATE_FAILED", "Your booking could not be saved."))
@@ -344,37 +332,13 @@ async def create_booking(
 
 
 @router.get("/me", response_model=List[BookingOut])
-async def list_my_bookings(
-    user: dict = Depends(require_roles("user")), token: str = Depends(get_bearer_token)
-):
-    supabase = _client_for_token(token)
+async def list_my_bookings(user: dict = Depends(require_roles("user"))):
+    # Service client, scoped to the caller's own client_id below.
     resp = (
-        supabase.table("bookings")
+        service_supabase.table("bookings")
         .select("*")
         .eq("client_id", user["id"])
         .order("created_at", desc=True)
         .execute()
     )
     return _extract_data_or_raise(resp, single=False)
-
-
-@router.delete("/{booking_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_booking(
-    booking_id: str, user: dict = Depends(require_roles("user")), token: str = Depends(get_bearer_token)
-):
-    supabase = _client_for_token(token)
-
-    get_resp = supabase.table("bookings").select("*").eq("id", booking_id).single().execute()
-    get_data = _extract_data_or_raise(get_resp, single=True)
-
-    # Bookings are owned by client_id (there is no user_id column on this
-    # table -- every other query here and in client_bookings.py uses
-    # client_id); comparing against the wrong column meant this check
-    # denied everyone, including the real owner, every time.
-    if get_data.get("client_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="Not permitted")
-
-    del_resp = supabase.table("bookings").delete().eq("id", booking_id).execute()
-    # PostgREST returns deleted rows; treat HTTP errors via helper
-    _extract_data_or_raise(del_resp, single=False)
-    return None

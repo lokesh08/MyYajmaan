@@ -3,16 +3,19 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException
 
-from db import SUPABASE_ANON_KEY, create_supabase_client_for_key
+from db import service_supabase
 
 router = APIRouter(prefix="/muhrat", tags=["muhrats"])
 
 
-def _anon_client():
-    key = SUPABASE_ANON_KEY
-    if not key:
-        raise RuntimeError("SUPABASE_ANON_KEY is not set in environment")
-    return create_supabase_client_for_key(key)
+def _read_client():
+    # Server-side reads use the service client; every query here filters
+    # to the public rows it needs and returns only public fields.
+    # The public anon key gets no table access (see the RLS lockdown
+    # migration), so it can't be used to read these tables directly.
+    if service_supabase is None:
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is not set in environment")
+    return service_supabase
 
 
 def _extract_data_or_raise(resp: Any, single: bool = False):
@@ -35,7 +38,7 @@ def _extract_data_or_raise(resp: Any, single: bool = False):
 
 @router.get("/next")
 def get_next_muhrat():
-    supabase = _anon_client()
+    supabase = _read_client()
 
     now = datetime.utcnow().isoformat()
     resp = (

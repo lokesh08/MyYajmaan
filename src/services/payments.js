@@ -1,4 +1,3 @@
-import { isConfigured, createPaymentSessionRecord } from './supabaseClient';
 import { getServiceMode, requestJson } from './apiClient';
 
 export async function initiatePayment(
@@ -21,25 +20,7 @@ export async function initiatePayment(
       if (err?.name === 'CanceledError' || err?.isCanceled) {
         throw err;
       }
-      console.warn('API payment initiation failed, falling back to mock/supabase', err);
-    }
-  }
-
-  // Supabase fallback (if configured)
-  if (serviceMode === 'supabase' && isConfigured) {
-    try {
-      const paymentSession = {
-        session_id: `ps_${Date.now()}`,
-        amount,
-        currency,
-        method,
-        status: 'initialized',
-        created_at: new Date().toISOString(),
-      };
-      const record = await createPaymentSessionRecord(paymentSession);
-      return record;
-    } catch (err) {
-      console.warn('Supabase payment session save failed, falling back to mock', err);
+      console.warn('API payment initiation failed, falling back to mock', err);
     }
   }
 
@@ -80,8 +61,7 @@ export async function verifyPayment(sessionId, { signal } = {}) {
     }
   }
 
-  // Supabase mode: if you have a verification stored in Supabase, add logic here.
-  // For now, fall back to mock behavior (simulated verification).
+  // Mock fallback (simulated verification).
   return new Promise((resolve) => {
     setTimeout(() => resolve({ sessionId, status: 'success', paidAt: new Date().toISOString() }), 500);
   });

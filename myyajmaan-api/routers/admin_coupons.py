@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,6 +9,16 @@ from db import sanitize_or_filter_term, service_supabase
 from permissions import require_admin_roles
 
 router = APIRouter(prefix="/admin/coupons", tags=["admin-coupons"])
+logger = logging.getLogger(__name__)
+
+
+def _coupon_save_error(action: str, exc: Exception) -> HTTPException:
+    # The raw database error is logged, not returned: it can reveal table,
+    # column and constraint names to whoever reads the response.
+    logger.exception("Could not %s coupon", action)
+    if "23505" in str(exc) or "duplicate key" in str(exc).lower():
+        return HTTPException(status_code=400, detail="A coupon with this code already exists.")
+    return HTTPException(status_code=400, detail=f"Could not {action} coupon. Please check the details and try again.")
 
 REFERRAL_TYPES = ("referral_signup", "referral_booking")
 ALL_COUPON_TYPES = ("general",) + REFERRAL_TYPES
@@ -169,7 +180,7 @@ async def create_coupon(
     try:
         resp = client.table("coupons").insert(insert_payload).select("*").execute()
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Could not create coupon: {exc}")
+        raise _coupon_save_error("create", exc)
 
     rows = getattr(resp, "data", None) or []
     if not rows:
@@ -208,7 +219,7 @@ async def update_coupon(
     try:
         resp = client.table("coupons").update(_coupon_columns(payload)).eq("id", coupon_id).select("*").execute()
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Could not update coupon: {exc}")
+        raise _coupon_save_error("update", exc)
 
     rows = getattr(resp, "data", None) or []
     if not rows:

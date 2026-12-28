@@ -16,7 +16,7 @@ from xml.sax.saxutils import escape
 from fastapi import APIRouter, Response
 
 import config
-from db import SUPABASE_ANON_KEY, create_supabase_client_for_key
+from db import service_supabase
 
 logger = logging.getLogger(__name__)
 
@@ -62,8 +62,8 @@ def sitemap_dynamic():
     base = config.PUBLIC_SITE_URL.rstrip("/")
     entries: List[str] = []
 
-    if base and SUPABASE_ANON_KEY:
-        client = create_supabase_client_for_key(SUPABASE_ANON_KEY)
+    if base and service_supabase is not None:
+        client = service_supabase
 
         for row in _rows(
             client.table("pujas").select("id, created_at").eq("is_active", True).order("created_at")

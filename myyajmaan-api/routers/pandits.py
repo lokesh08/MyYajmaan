@@ -7,8 +7,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 import geo
 from audit import write_audit_log
 from db import (
-    create_supabase_client_for_key,
-    SUPABASE_ANON_KEY,
     convert_record_image_fields,
     convert_records_image_fields,
     service_supabase,
@@ -34,11 +32,14 @@ def _apply_avatar_fallback(record: Optional[dict]):
     return record
 
 
-def _anon_client():
-    key = SUPABASE_ANON_KEY
-    if not key:
-        raise RuntimeError("SUPABASE_ANON_KEY is not set in environment")
-    return create_supabase_client_for_key(key)
+def _read_client():
+    # Server-side reads use the service client; every query here filters
+    # to the public rows it needs and returns only public fields.
+    # The public anon key gets no table access (see the RLS lockdown
+    # migration), so it can't be used to read these tables directly.
+    if service_supabase is None:
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is not set in environment")
+    return service_supabase
 
 
 def _extract_data_or_raise(resp: Any, single: bool = False):
@@ -224,7 +225,7 @@ def list_pandits(
     lng: Optional[float] = Query(None, ge=-180, le=180),
     pincode: Optional[str] = None,
 ):
-    supabase = _anon_client()
+    supabase = _read_client()
     data = _fetch_approved_pandits(supabase)
 
     # City/availability filtering happens here (not via .offset/.limit
@@ -307,7 +308,7 @@ def browse_pandits(
     if sort not in BROWSE_SORTS + ("distance",):
         raise HTTPException(status_code=422, detail=f"sort must be one of: {', '.join(BROWSE_SORTS)}")
 
-    supabase = _anon_client()
+    supabase = _read_client()
     data = _fetch_approved_pandits(supabase)
 
     # Filtered here rather than in PostgREST: sorting by price needs
@@ -372,7 +373,7 @@ def get_pandit(
     pandit_id: str,
     current_user: Optional[dict] = Depends(optional_current_user),
 ):
-    supabase = _anon_client()
+    supabase = _read_client()
     resp = (
         supabase.table("pandits")
         .select("*")
@@ -412,7 +413,7 @@ def get_pandit_travel_quote(
     -- used when a booking starts from that Pandit Ji's page and the
     address is chosen. Only the distance is returned, never coordinates.
     """
-    supabase = _anon_client()
+    supabase = _read_client()
     resp = (
         supabase.table("pandits")
         .select("id, pin, latitude, longitude, travels_outstation")
@@ -448,7 +449,7 @@ def get_pandit_pujas(pandit_id: str):
     relation table. Applies each row's price_override (if set) over
     the puja's own base_price.
     """
-    supabase = _anon_client()
+    supabase = _read_client()
 
     relation_resp = (
         supabase
@@ -509,7 +510,7 @@ def get_pandit_schedule(pandit_id: str, from_date: Optional[str] = None, days: i
     days = max(1, min(days, SCHEDULE_MAX_DAYS))
     end = start + timedelta(days=days)
 
-    supabase = _anon_client()
+    supabase = _read_client()
     resp = (
         supabase.table("pandits")
         .select("id, availability_pattern, pin, city")

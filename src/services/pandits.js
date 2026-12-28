@@ -1,4 +1,3 @@
-import { isConfigured, fetchPandits as fetchPanditsFromSupabase } from './supabaseClient';
 import { getServiceMode, requestJson } from './apiClient';
 import { get } from '../api';
 
@@ -93,17 +92,6 @@ export async function fetchAvailablePandits(pujaId, date, timeslot, { city, loca
         throw err;
       }
       console.warn('API pandits failed, falling back to mock', err);
-      return fetchAvailablePanditsMock(pujaId, date, timeslot);
-    }
-  }
-
-  // Supabase mode fallback
-  if (serviceMode === 'supabase' && isConfigured) {
-    try {
-      const rows = await fetchPanditsFromSupabase(pujaId, date, timeslot, city);
-      return { date, timeslot, pandits: Array.isArray(rows) ? rows : [] };
-    } catch (err) {
-      console.warn('Supabase pandits failed, falling back to mock', err);
       return fetchAvailablePanditsMock(pujaId, date, timeslot);
     }
   }

@@ -1,3 +1,4 @@
+import { sanitizeRichText } from "../utils/richText";
 import { formatCmsUpdatedAt, useCmsContent } from "../hooks/use-cms-content";
 import { optimizedImage } from "../utils/image";
 import { t } from "../i18n";
@@ -35,7 +36,7 @@ export default function TermsAndConditionsPage() {
         </div>
 
         <article className="mx-auto mt-6 max-w-4xl rounded-[1.8rem] border border-amber-100 bg-parchment-50 p-5 shadow-card sm:p-8 lg:p-12">
-          {content?.body ? <div className="cms-rich-text text-sm leading-7 text-slate-600" dangerouslySetInnerHTML={{ __html: content.body }} /> : <><p className="text-sm leading-7 text-slate-600">
+          {content?.body ? <div className="cms-rich-text text-sm leading-7 text-slate-600" dangerouslySetInnerHTML={{ __html: sanitizeRichText(content.body) }} /> : <><p className="text-sm leading-7 text-slate-600">
             {t("These Terms and Conditions govern your access to and use of MyYajmaan's website and services, whether as a customer booking a puja or as a Pandit Ji offering your services.")}
           </p>
           <div className="mt-7 space-y-7">

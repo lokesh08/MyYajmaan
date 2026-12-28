@@ -1,3 +1,4 @@
+import { sanitizeRichText } from "../utils/richText";
 import { formatCmsUpdatedAt, useCmsContent } from "../hooks/use-cms-content";
 import { optimizedImage } from "../utils/image";
 import { t } from "../i18n";
@@ -25,7 +26,7 @@ export default function CancellationRefundPage() {
         </div>
 
         <article className="mx-auto mt-6 max-w-4xl rounded-[1.8rem] border border-amber-100 bg-parchment-50 p-5 shadow-card sm:p-8 lg:p-12">
-          {content?.body ? <div className="cms-rich-text text-sm leading-7 text-slate-600" dangerouslySetInnerHTML={{ __html: content.body }} /> : <><p className="text-sm leading-7 text-slate-600">{t("We want your booking experience to feel clear and fair. Please review the following terms before cancelling or requesting a refund.")}</p><div className="mt-7 space-y-7">
+          {content?.body ? <div className="cms-rich-text text-sm leading-7 text-slate-600" dangerouslySetInnerHTML={{ __html: sanitizeRichText(content.body) }} /> : <><p className="text-sm leading-7 text-slate-600">{t("We want your booking experience to feel clear and fair. Please review the following terms before cancelling or requesting a refund.")}</p><div className="mt-7 space-y-7">
             {sections.map((section) => <section key={section.title} className="border-b border-amber-100 pb-6 last:border-b-0"><h2 className="font-serif text-xl font-semibold text-maroon sm:text-2xl">{t(section.title)}</h2><ul className="mt-3 space-y-3 text-sm leading-7 text-slate-600">{section.items.map((item) => <li key={item} className="flex gap-2"><span className="text-saffron">•</span><span>{item}</span></li>)}</ul></section>)}
           </div></>}
           <div className="mt-4 rounded-2xl border border-saffron/30 bg-amber-50 p-5"><h2 className="font-serif text-xl font-semibold text-maroon">{t("Need help with a cancellation?")}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{t("Our support team can help you understand your options for a specific booking.")}</p></div>
