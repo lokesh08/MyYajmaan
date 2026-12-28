@@ -116,7 +116,7 @@ TABLES = {
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(pandits, "_anon_client", lambda: FakeSupabase(TABLES))
+    monkeypatch.setattr(pandits, "_read_client", lambda: FakeSupabase(TABLES))
     monkeypatch.setattr(pandits, "convert_records_image_fields", lambda *_a, **_k: None)
     # PIN 305001's centre is ~5 km from HOME; 999999 is unknown.
     monkeypatch.setattr(geo, "bulk_pincode_points", lambda pins: {"305001": _at(5)})

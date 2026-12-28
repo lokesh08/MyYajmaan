@@ -70,8 +70,16 @@ from routers import (
     seo,
 )
 
+# The interactive docs (/docs, /redoc, /openapi.json) list every endpoint
+# and its parameters -- a ready-made map for anyone probing the API. Off
+# unless ENABLE_API_DOCS=true (set it in a local .env when you want them).
+_docs_enabled = os.getenv("ENABLE_API_DOCS", "").strip().lower() in ("1", "true", "yes", "on")
+
 app = FastAPI(
     title="MyYajmaan API",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
 )
 
 logger = logging.getLogger(__name__)

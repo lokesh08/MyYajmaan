@@ -102,7 +102,7 @@ TABLES = {
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr(pandits, "_anon_client", lambda: FakeSupabase(TABLES))
+    monkeypatch.setattr(pandits, "_read_client", lambda: FakeSupabase(TABLES))
     monkeypatch.setattr(pandits, "convert_records_image_fields", lambda *_a, **_k: None)
     # No PIN locations known: a full PIN falls back to the prefix filter
     # (distance mode is covered in test_pandit_travel.py).
@@ -177,7 +177,7 @@ SCHEDULE_TABLES = {
 @pytest.fixture
 def schedule_client(monkeypatch):
     fake = FakeSupabase(SCHEDULE_TABLES)
-    monkeypatch.setattr(pandits, "_anon_client", lambda: fake)
+    monkeypatch.setattr(pandits, "_read_client", lambda: fake)
     monkeypatch.setattr(pandits, "service_supabase", fake)
     app = FastAPI()
     app.include_router(pandits.router)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import DOMPurify from "dompurify";
+import { sanitizeRichText } from "../../utils/richText";
 import ReactQuill from "react-quill";
 import "react-quill/dist/quill.snow.css";
 
@@ -18,12 +18,6 @@ const PAGES = [
 const RICH_TEXT_MODULES = {
   toolbar: [["bold", "italic", "underline", "strike"], [{ header: [2, 3, false] }], [{ list: "ordered" }, { list: "bullet" }], ["blockquote", "link"], ["clean"]],
 };
-const RICH_TEXT_SANITIZE_OPTIONS = {
-  ALLOWED_TAGS: ["p", "br", "strong", "em", "u", "s", "ul", "ol", "li", "h2", "h3", "blockquote", "a"],
-  ALLOWED_ATTR: ["href", "target", "rel"],
-  ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
-};
-
 function decodeHtmlEntities(value) {
   const element = document.createElement("textarea");
   element.innerHTML = value;
@@ -41,7 +35,7 @@ export default function AdminCmsPage() {
   const selected = PAGES.find((page) => page.key === selectedKey) || PAGES[0];
   const currentItem = items.find((item) => item.key === selectedKey);
   const current = currentItem?.content;
-  const previewHtml = DOMPurify.sanitize(decodeHtmlEntities(form.body), RICH_TEXT_SANITIZE_OPTIONS);
+  const previewHtml = sanitizeRichText(decodeHtmlEntities(form.body));
 
   useEffect(() => {
     get("/admin/cms")

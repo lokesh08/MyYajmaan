@@ -4,21 +4,23 @@ from typing import Any, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 
 from db import (
-    create_supabase_client_for_key,
-    SUPABASE_ANON_KEY,
     convert_record_image_fields,
     convert_records_image_fields,
+    service_supabase,
 )
 from models import FestivalOut
 
 router = APIRouter(prefix="/festivals", tags=["festivals"])
 
 
-def _anon_client():
-    key = SUPABASE_ANON_KEY
-    if not key:
-        raise RuntimeError("SUPABASE_ANON_KEY is not set in environment")
-    return create_supabase_client_for_key(key)
+def _read_client():
+    # Server-side reads use the service client; every query here filters
+    # to the public rows it needs and returns only public fields.
+    # The public anon key gets no table access (see the RLS lockdown
+    # migration), so it can't be used to read these tables directly.
+    if service_supabase is None:
+        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is not set in environment")
+    return service_supabase
 
 
 def _extract_data_or_raise(resp: Any, single: bool = False):
@@ -67,7 +69,7 @@ def list_festivals(
     `highlight=true` still works as an extra filter on top of that,
     for anything that wants only hand-picked festivals.
     """
-    supabase = _anon_client()
+    supabase = _read_client()
 
     qb = supabase.table("festivals").select("*")
 
@@ -93,7 +95,7 @@ def list_festivals(
 
 @router.get("/{festival_id}", response_model=FestivalOut)
 def get_festival(festival_id: str):
-    supabase = _anon_client()
+    supabase = _read_client()
     resp = supabase.table("festivals").select("*").eq("id", festival_id).single().execute()
     data = _extract_data_or_raise(resp, single=True)
     convert_record_image_fields(data, fields=["image_url"])

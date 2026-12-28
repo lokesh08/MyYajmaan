@@ -266,7 +266,6 @@ def test_dynamic_sitemap_lists_only_public_pages_as_valid_xml(monkeypatch):
 
     monkeypatch.setattr(config, "PUBLIC_SITE_URL", "https://example.com/")
     monkeypatch.setattr(config, "SITEMAP_INCLUDE_PANDITS", True)
-    monkeypatch.setattr(seo, "SUPABASE_ANON_KEY", "anon")
 
     class Query:
         def __init__(self, rows): self.rows = rows
@@ -281,7 +280,7 @@ def test_dynamic_sitemap_lists_only_public_pages_as_valid_xml(monkeypatch):
                 return Query([{"id": "p1", "created_at": "2026-01-05T10:00:00+00:00"}])
             return Query([{"id": "pd1&x", "created_at": None}])
 
-    monkeypatch.setattr(seo, "create_supabase_client_for_key", lambda _key: Client())
+    monkeypatch.setattr(seo, "service_supabase", Client())
 
     response = seo.sitemap_dynamic()
     document = xml.dom.minidom.parseString(response.body)  # valid XML, even with '&' in an id
@@ -297,7 +296,6 @@ def test_dynamic_sitemap_can_exclude_pandit_profiles(monkeypatch):
 
     monkeypatch.setattr(config, "PUBLIC_SITE_URL", "https://example.com")
     monkeypatch.setattr(config, "SITEMAP_INCLUDE_PANDITS", False)
-    monkeypatch.setattr(seo, "SUPABASE_ANON_KEY", "anon")
     tables = []
 
     class Query:
@@ -311,6 +309,6 @@ def test_dynamic_sitemap_can_exclude_pandit_profiles(monkeypatch):
             tables.append(name)
             return Query()
 
-    monkeypatch.setattr(seo, "create_supabase_client_for_key", lambda _key: Client())
+    monkeypatch.setattr(seo, "service_supabase", Client())
     seo.sitemap_dynamic()
     assert tables == ["pujas"]

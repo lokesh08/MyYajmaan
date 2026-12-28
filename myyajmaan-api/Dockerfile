@@ -29,4 +29,9 @@ ENV PORT=8000 \
     WEB_CONCURRENCY=2
 EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT} --workers ${WEB_CONCURRENCY}"]
+# --proxy-headers / --forwarded-allow-ips: every request arrives through
+# Render's proxy (and Vercel's /api rewrite), so without these the app
+# sees the proxy's address as every visitor's IP -- one shared IP that
+# per-IP login limits would lock out for everyone at once -- and http
+# instead of https.
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT} --workers ${WEB_CONCURRENCY} --proxy-headers --forwarded-allow-ips='*'"]

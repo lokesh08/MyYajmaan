@@ -1,4 +1,3 @@
-import { isConfigured, fetchAvailability as fetchAvailabilityFromSupabase } from './supabaseClient';
 import { getServiceMode, requestJson } from './apiClient';
 
 export async function getAvailability(pujaId, date, { signal } = {}) {

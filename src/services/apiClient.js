@@ -1,13 +1,13 @@
 // adjust the import path to where your axios instance lives in your project
 import api from '../api/axiosClient'; 
 const STORAGE_KEY = 'myyajmaan.serviceMode';
-export const SERVICE_MODES = ['mock', 'api', 'supabase'];
+// The browser never talks to the database directly: data goes through
+// the API (or mock data when no API is configured).
+export const SERVICE_MODES = ['mock', 'api'];
 
 function resolveConfiguredMode() {
-  const isSupabaseEnabled = import.meta.env.VITE_USE_SUPABASE === 'true';
   const hasApiBaseUrl = Boolean(import.meta.env.VITE_API_BASE_URL || '');
 
-  if (isSupabaseEnabled) return 'supabase';
   if (hasApiBaseUrl) return 'api';
   return 'mock';
 }
@@ -51,7 +51,6 @@ export function getServiceModeLabel(mode = getServiceMode()) {
   const labels = {
     mock: 'Mock',
     api: 'API',
-    supabase: 'Supabase',
   };
 
   return labels[mode] || 'Mock';
