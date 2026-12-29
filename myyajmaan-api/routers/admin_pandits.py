@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 import os
@@ -22,7 +23,6 @@ from db import convert_record_image_fields, convert_records_image_fields, servic
 from decline_tracking import get_consecutive_declines, get_decline_alerts
 from notifications import notify_user
 from permissions import require_admin_roles
-from routers.auth import supabase_signup
 from signup_rewards import PANDIT_JOINING_BONUS, grant_pandit_joining_bonus
 
 router = APIRouter(prefix="/admin/pandits", tags=["admin-pandits"])
@@ -47,7 +47,7 @@ MAX_BULK_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 BULK_UPLOAD_COLUMNS = [
     ("first_name", "First Name", True, "Pandit Ji's first name."),
     ("last_name", "Last Name", True, "Pandit Ji's last name."),
-    ("email", "Email", True, "Must be unique -- used to log in."),
+    ("email", "Email", True, "Used to log in. Rows whose email is already registered (or repeated in the sheet) are skipped."),
     ("phone", "Phone", True, "10-digit mobile number."),
     ("state", "State", True, "e.g. Delhi, Maharashtra."),
     ("city", "City", True, "e.g. Delhi, Mumbai."),
@@ -790,7 +790,7 @@ def _cell_str(value) -> str:
     return str(value).strip()
 
 
-def _validate_bulk_row(row_number: int, values: dict, seen_emails: set) -> list:
+def _validate_bulk_row(row_number: int, values: dict) -> list:
     """Returns a list of error dicts for this row (empty if valid)."""
     errors = []
 
@@ -817,8 +817,6 @@ def _validate_bulk_row(row_number: int, values: dict, seen_emails: set) -> list:
         add("email", "Email is required.")
     elif not EMAIL_RE.match(email):
         add("email", f'"{email}" is not a valid email address.')
-    elif email in seen_emails:
-        add("email", f'Email "{email}" is used more than once in this sheet.')
 
     phone_digits = re.sub(r"\D", "", phone)
     if not phone:
@@ -861,17 +859,156 @@ def _validate_bulk_row(row_number: int, values: dict, seen_emails: set) -> list:
     return errors
 
 
+class _AuthEmailExists(Exception):
+    """The email already has a Supabase login (but no MyYajmaan profile)."""
+
+
+async def _admin_create_auth_user(http_client: httpx.AsyncClient, email: str, password: str, full_name: str, phone: str) -> str:
+    """
+    Creates the login with Supabase's admin API (service-role key) and
+    returns its id. Not the public /signup endpoint: Supabase Cloud
+    rate-limits that to ~30 sign-ups per 5 minutes per IP -- every bulk
+    row comes from this server's single IP, so a big sheet started
+    failing after ~30 rows. The admin API isn't under that limit and
+    sends no confirmation email (the address is marked confirmed; the
+    Pandit Ji proves who they are at first login instead).
+    """
+    resp = await http_client.post(
+        f"{SUPABASE_URL}/auth/v1/admin/users",
+        headers={
+            "Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}",
+            "apikey": SUPABASE_SERVICE_ROLE_KEY,
+            "Content-Type": "application/json",
+        },
+        json={
+            "email": email,
+            "password": password,
+            "email_confirm": True,
+            "user_metadata": {"full_name": full_name, "phone": phone},
+        },
+    )
+    try:
+        data = resp.json()
+    except Exception:
+        data = {}
+    if resp.status_code in (200, 201) and isinstance(data, dict) and data.get("id"):
+        return data["id"]
+    code = (data.get("error_code") or data.get("code") or "") if isinstance(data, dict) else ""
+    message = (data.get("msg") or data.get("message") or "") if isinstance(data, dict) else ""
+    if code in ("email_exists", "user_already_exists") or "already been registered" in str(message):
+        raise _AuthEmailExists()
+    raise RuntimeError(f"Supabase admin create user failed: HTTP {resp.status_code} {code} {message}".strip())
+
+
+async def _admin_delete_auth_user(http_client: httpx.AsyncClient, auth_uid: str) -> None:
+    try:
+        await http_client.delete(
+            f"{SUPABASE_URL}/auth/v1/admin/users/{auth_uid}",
+            headers={"Authorization": f"Bearer {SUPABASE_SERVICE_ROLE_KEY}", "apikey": SUPABASE_SERVICE_ROLE_KEY},
+        )
+    except Exception:
+        logger.exception("Could not roll back auth user %s after a failed bulk row", auth_uid)
+
+
+def _split_list(raw_value: str):
+    return [item.strip() for item in raw_value.split(",") if item.strip()] if raw_value else []
+
+
+def _insert_bulk_pandit_rows(auth_uid: str, email: str, full_name: str, values: dict, admin_id: str, skip_aadhar: bool) -> dict:
+    """users + pandits rows for one bulk row (sync -- run in a thread)."""
+    profile = {
+        "auth_uid": auth_uid,
+        "email": email,
+        "full_name": full_name,
+        "phone": values["phone"],
+        "role": "pandit",
+        "must_change_password": True,
+        "metadata": {"registration_type": "pandit", "city": values["city"], "state": values["state"], "approval_status": "pending"},
+        "terms_accepted_at": datetime.now(timezone.utc).isoformat(),
+    }
+    profile_resp = service_supabase.table("users").insert(profile).select(
+        "id, auth_uid, email, full_name, phone, role"
+    ).execute()
+    created_profile = profile_resp.data[0]
+
+    pandit_record = {
+        "user_id": created_profile["id"],
+        "name": full_name,
+        "display_name": full_name,
+        "address": values["address"] or None,
+        "city": values["city"],
+        "state": values["state"],
+        "pin": values["pincode"] or None,
+        "experience_years": int(float(values["experience_years"])) if values["experience_years"] else None,
+        "languages_spoken": _split_list(values["languages_spoken"]),
+        "specialities": _split_list(values["specialities"]),
+        "service_areas": _split_list(values["service_areas"]),
+        "price": float(values["price"]) if values["price"] else None,
+        "about": values["about"] or None,
+        "latitude": float(values["latitude"]) if values["latitude"] else None,
+        "longitude": float(values["longitude"]) if values["longitude"] else None,
+        # Bulk-created pandits are NOT auto-approved -- they go
+        # through the same review as anyone else (temp-password
+        # login -> Aadhaar authentication -> photo/bank details
+        # -> admin approve/decline), just with their basic info
+        # already pre-filled from the spreadsheet.
+        "verification_status": "pending",
+        "is_active": False,
+        "created_by_admin_id": admin_id,
+        "metadata": {"approval_status": "pending", "source": "admin_bulk_upload"},
+        # Same global "skip Aadhaar for new registrations" toggle
+        # as self-registration (Admin Settings > Pandit Ji
+        # Registration).
+        "aadhar_verification_status": "skipped" if skip_aadhar else "not_started",
+    }
+    try:
+        service_supabase.table("pandits").insert(pandit_record).execute()
+    except Exception:
+        # Don't leave a pandit-role user with no Pandit Ji profile behind.
+        service_supabase.table("users").delete().eq("id", created_profile["id"]).execute()
+        raise
+    return created_profile
+
+
+def _existing_users_by_email(emails: list) -> dict:
+    """{email: role} for the given emails that already have an account."""
+    found = {}
+    for i in range(0, len(emails), 100):
+        chunk = emails[i : i + 100]
+        resp = service_supabase.table("users").select("email, role").in_("email", chunk).execute()
+        for row in getattr(resp, "data", None) or []:
+            if row.get("email"):
+                found[row["email"].lower()] = row.get("role")
+    return found
+
+
+# Accounts are created a few at a time (each is several network calls).
+BULK_CREATE_CONCURRENCY = 5
+
+
 @router.post("/bulk-upload")
 async def bulk_upload_pandits(
     file: UploadFile = File(...),
+    start: int = Query(0, ge=0),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_BULK_UPLOAD_ROWS),
     current_user: dict = Depends(require_admin_roles()),
 ):
     """
-    Validates the whole spreadsheet first; creates nothing at all if
-    any row fails validation, so a bad file never leaves a half-done
-    import. Each valid row becomes an approved-but-not-yet-visible
-    Pandit Ji account with a generated temporary password -- see
+    Validates the whole spreadsheet first; creates nothing at all if any
+    row has missing or invalid data, so a bad file never leaves a
+    half-done import. Each valid row becomes an approved-but-not-yet-
+    visible Pandit Ji account with a generated temporary password -- see
     BULK_UPLOAD_COLUMNS / the Instructions sheet for the full flow.
+
+    Rows whose email already has an account (or that repeat an earlier
+    row's email in the same sheet) are skipped, not treated as errors --
+    so uploading the same sheet again simply adds whatever is missing.
+
+    `start` / `limit` process one slice of the (non-empty) data rows per
+    request; the admin page sends a big sheet in batches so no single
+    request runs long enough to hit a proxy timeout. The response's
+    `next_start` is where the next batch begins (null when done).
+    Without them, the whole sheet is processed in one request.
     """
 
     if not file.filename or not file.filename.lower().endswith(".xlsx"):
@@ -926,116 +1063,108 @@ async def bulk_upload_pandits(
     if not parsed_rows:
         raise HTTPException(status_code=400, detail="No Pandit Ji rows found in this sheet.")
 
-    # Pass 1: validate every row before creating anything.
+    # Pass 1: validate every row (the whole sheet, every batch) before
+    # creating anything.
     all_errors = []
-    seen_emails = set()
     for row_number, values in parsed_rows:
-        all_errors.extend(_validate_bulk_row(row_number, values, seen_emails))
-        if values["email"]:
-            seen_emails.add(values["email"].lower())
-
-    if not all_errors:
-        # Check against emails that already exist in the system.
-        candidate_emails = [values["email"].lower() for _row, values in parsed_rows if values["email"]]
-        existing_resp = (
-            service_supabase.table("users").select("email").in_("email", candidate_emails).execute()
-        )
-        existing_emails = {row["email"].lower() for row in (getattr(existing_resp, "data", None) or [])}
-        for row_number, values in parsed_rows:
-            email = values["email"].lower()
-            if email in existing_emails:
-                all_errors.append({"row": row_number, "field": "email", "message": f'An account with email "{email}" already exists.'})
-
+        all_errors.extend(_validate_bulk_row(row_number, values))
     if all_errors:
         raise HTTPException(status_code=422, detail={"code": "BULK_UPLOAD_INVALID", "message": "This spreadsheet has errors. Nothing was uploaded.", "errors": all_errors})
 
-    # Pass 2: everything validated -- create each account.
+    total_rows = len(parsed_rows)
+    end = total_rows if limit is None else min(total_rows, start + limit)
+    batch = parsed_rows[start:end]
+
+    # Duplicates are skipped, not errors: a repeat of an earlier row's
+    # email in this sheet, or an email that already has an account.
+    first_row_for_email = {}
+    for row_number, values in parsed_rows:
+        first_row_for_email.setdefault(values["email"].lower(), row_number)
+    existing = _existing_users_by_email(sorted({values["email"].lower() for _row, values in batch}))
+
+    skipped = []
+    to_create = []
+    for row_number, values in batch:
+        email = values["email"].lower()
+        if first_row_for_email[email] != row_number:
+            skipped.append({"row": row_number, "email": email, "message": f"Same email as row {first_row_for_email[email]} in this sheet."})
+        elif email in existing:
+            who = "a Pandit Ji" if existing[email] == "pandit" else "an existing account"
+            skipped.append({"row": row_number, "email": email, "message": f"Already registered as {who}."})
+        else:
+            to_create.append((row_number, values))
+
+    # Pass 2: create each new account.
     created = []
     failed = []
     skip_aadhar = bool(get_setting(SKIP_AADHAR_SETTING_KEY, False))
-    for row_number, values in parsed_rows:
+    admin_id = current_user["id"]
+    semaphore = asyncio.Semaphore(BULK_CREATE_CONCURRENCY)
+
+    async def create_one(http_client, row_number, values):
         full_name = f"{values['first_name']} {values['last_name']}".strip()
         email = values["email"].lower()
         temp_password = _generate_temp_password()
+        async with semaphore:
+            try:
+                auth_uid = await _admin_create_auth_user(http_client, email, temp_password, full_name, values["phone"])
+            except _AuthEmailExists:
+                skipped.append({"row": row_number, "email": email, "message": "This email already has a login. If it should be a Pandit Ji, contact support."})
+                return
+            except Exception as exc:
+                logger.exception("Bulk pandit login creation failed for row %s (%s): %s", row_number, email, exc)
+                failed.append({"row": row_number, "email": email, "message": "Could not create this account. Upload the same file again -- rows already created will be skipped."})
+                return
+            try:
+                created_profile = await asyncio.to_thread(
+                    _insert_bulk_pandit_rows, auth_uid, email, full_name, values, admin_id, skip_aadhar
+                )
+            except Exception as exc:
+                logger.exception("Bulk pandit profile creation failed for row %s (%s): %s", row_number, email, exc)
+                # Roll back the login so the row can simply be uploaded again.
+                await _admin_delete_auth_user(http_client, auth_uid)
+                failed.append({"row": row_number, "email": email, "message": "Could not create this account. Upload the same file again -- rows already created will be skipped."})
+                return
 
-        try:
-            auth_user, _session = await supabase_signup(email, temp_password, full_name, values["phone"])
+        await asyncio.to_thread(
+            write_audit_log,
+            action="ADMIN_PANDIT_BULK_CREATED",
+            actor_id=str(admin_id),
+            entity="users",
+            entity_id=str(created_profile["id"]),
+            payload={"email": email, "name": full_name, "row": row_number},
+        )
+        created.append({"row": row_number, "name": full_name, "email": email, "temporary_password": temp_password})
 
-            profile = {
-                "auth_uid": auth_user["id"],
-                "email": email,
-                "full_name": full_name,
-                "phone": values["phone"],
-                "role": "pandit",
-                "must_change_password": True,
-                "metadata": {"registration_type": "pandit", "city": values["city"], "state": values["state"], "approval_status": "pending"},
-                "terms_accepted_at": datetime.now(timezone.utc).isoformat(),
-            }
-            profile_resp = service_supabase.table("users").insert(profile).select(
-                "id, auth_uid, email, full_name, phone, role"
-            ).execute()
-            created_profile = profile_resp.data[0]
+    if to_create:
+        async with httpx.AsyncClient(timeout=20.0) as http_client:
+            await asyncio.gather(*(create_one(http_client, row_number, values) for row_number, values in to_create))
 
-            def _split_list(raw_value: str):
-                return [item.strip() for item in raw_value.split(",") if item.strip()] if raw_value else []
-
-            pandit_record = {
-                "user_id": created_profile["id"],
-                "name": full_name,
-                "display_name": full_name,
-                "address": values["address"] or None,
-                "city": values["city"],
-                "state": values["state"],
-                "pin": values["pincode"] or None,
-                "experience_years": int(float(values["experience_years"])) if values["experience_years"] else None,
-                "languages_spoken": _split_list(values["languages_spoken"]),
-                "specialities": _split_list(values["specialities"]),
-                "service_areas": _split_list(values["service_areas"]),
-                "price": float(values["price"]) if values["price"] else None,
-                "about": values["about"] or None,
-                "latitude": float(values["latitude"]) if values["latitude"] else None,
-                "longitude": float(values["longitude"]) if values["longitude"] else None,
-                # Bulk-created pandits are NOT auto-approved -- they go
-                # through the same review as anyone else (temp-password
-                # login -> Aadhaar authentication -> photo/bank details
-                # -> admin approve/decline), just with their basic info
-                # already pre-filled from the spreadsheet.
-                "verification_status": "pending",
-                "is_active": False,
-                "created_by_admin_id": current_user["id"],
-                "metadata": {"approval_status": "pending", "source": "admin_bulk_upload"},
-                # Same global "skip Aadhaar for new registrations" toggle
-                # as self-registration (Admin Settings > Pandit Ji
-                # Registration).
-                "aadhar_verification_status": "skipped" if skip_aadhar else "not_started",
-            }
-            service_supabase.table("pandits").insert(pandit_record).execute()
-
-            write_audit_log(
-                action="ADMIN_PANDIT_BULK_CREATED",
-                actor_id=str(current_user["id"]),
-                entity="users",
-                entity_id=str(created_profile["id"]),
-                payload={"email": email, "name": full_name, "row": row_number},
-            )
-
-            created.append({"row": row_number, "name": full_name, "email": email, "temporary_password": temp_password})
-        except Exception as exc:
-            logger.exception("Bulk pandit creation failed for row %s (%s): %s", row_number, email, exc)
-            failed.append({"row": row_number, "email": email, "message": "Could not create this account. Please add this row again in a new upload."})
+    created.sort(key=lambda r: r["row"])
+    skipped.sort(key=lambda r: r["row"])
+    failed.sort(key=lambda r: r["row"])
 
     write_audit_log(
         action="ADMIN_PANDIT_BULK_UPLOAD",
-        actor_id=str(current_user["id"]),
+        actor_id=str(admin_id),
         entity="pandits",
         entity_id=None,
-        payload={"created_count": len(created), "failed_count": len(failed), "filename": file.filename},
+        payload={
+            "created_count": len(created),
+            "skipped_count": len(skipped),
+            "failed_count": len(failed),
+            "filename": file.filename,
+            "rows": f"{start + 1}-{end} of {total_rows}",
+        },
     )
 
     return {
-        "message": f"{len(created)} Pandit Ji account(s) created.",
+        "message": f"{len(created)} Pandit Ji account(s) created, {len(skipped)} skipped.",
         "created": created,
+        "skipped": skipped,
         "failed": failed,
+        "total_rows": total_rows,
+        "next_start": end if end < total_rows else None,
     }
 
 

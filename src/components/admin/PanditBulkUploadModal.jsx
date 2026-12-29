@@ -14,17 +14,23 @@ async function copyText(text) {
   }
 }
 
+// Rows sent per request: small enough that each request finishes well
+// within proxy timeouts, however long the sheet is.
+const BATCH_SIZE = 25;
+
 export default function PanditBulkUploadModal({ open, onClose, onUploaded }) {
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState(null);
   const [results, setResults] = useState(null);
+  const [progress, setProgress] = useState(null);
 
   function reset() {
     setFile(null);
     setErrors(null);
     setResults(null);
+    setProgress(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -41,22 +47,38 @@ export default function PanditBulkUploadModal({ open, onClose, onUploaded }) {
     setLoading(true);
     setErrors(null);
     setResults(null);
+    setProgress(null);
+    const totals = { created: [], skipped: [], failed: [] };
+    let start = 0;
     try {
-      const data = await bulkUploadPandits(file);
-      setResults(data);
-      if (data.created?.length) {
-        showSuccess(`${data.created.length} Pandit Ji account(s) created.`);
-        onUploaded?.();
+      // Upload in batches; each request covers BATCH_SIZE rows.
+      for (;;) {
+        const data = await bulkUploadPandits(file, { start, limit: BATCH_SIZE });
+        totals.created.push(...(data.created || []));
+        totals.skipped.push(...(data.skipped || []));
+        totals.failed.push(...(data.failed || []));
+        setProgress({ done: data.next_start ?? data.total_rows, total: data.total_rows });
+        if (data.next_start == null) break;
+        start = data.next_start;
       }
+      setResults(totals);
     } catch (error) {
       const rowErrors = error?.data?.detail?.errors;
       if (Array.isArray(rowErrors) && rowErrors.length) {
         setErrors(rowErrors);
+      } else if (start > 0 || totals.created.length) {
+        // Stopped part-way: keep what was already created on screen
+        // (their temporary passwords are only shown here).
+        setResults({ ...totals, stoppedMessage: "The upload stopped before the end of the sheet. Upload the same file again to add the remaining rows -- rows already created will be skipped." });
       } else {
         showError(error?.data?.detail?.message || error?.message || "Could not upload this spreadsheet.");
       }
     } finally {
       setLoading(false);
+    }
+    if (totals.created.length) {
+      showSuccess(`${totals.created.length} Pandit Ji account(s) created.`);
+      onUploaded?.();
     }
   }
 
@@ -88,6 +110,10 @@ export default function PanditBulkUploadModal({ open, onClose, onUploaded }) {
                 that password with them directly. They'll log in with it, set their own password, complete
                 Aadhaar authentication, and upload a photo and bank details -- then you review and approve them
                 from the Pending tab, same as any other registration.
+              </li>
+              <li>
+                Rows whose email is already registered (or repeated in the sheet) are skipped and the rest are
+                added, so you can safely upload the same sheet again after adding more rows.
               </li>
             </ol>
 
@@ -141,7 +167,7 @@ export default function PanditBulkUploadModal({ open, onClose, onUploaded }) {
                 disabled={loading}
                 className="interactive-button rounded-full bg-maroon px-4 py-2 text-sm font-semibold text-white hover:bg-maroon disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Uploading..." : "Upload"}
+                {loading ? (progress ? `Uploading ${progress.done} of ${progress.total}...` : "Uploading...") : "Upload"}
               </button>
             </div>
           </>
@@ -149,6 +175,16 @@ export default function PanditBulkUploadModal({ open, onClose, onUploaded }) {
 
         {results && (
           <>
+            {results.stoppedMessage && (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+                {results.stoppedMessage}
+              </p>
+            )}
+
+            {!results.created?.length && !results.failed?.length && !results.stoppedMessage && (
+              <p className="text-sm font-semibold text-slate-600">No new Pandit Ji to add -- every row is already registered.</p>
+            )}
+
             {results.created?.length > 0 && (
               <div>
                 <div className="mb-2 flex items-center justify-between">
@@ -196,8 +232,23 @@ export default function PanditBulkUploadModal({ open, onClose, onUploaded }) {
               </div>
             )}
 
+            {results.skipped?.length > 0 && (
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <p className="mb-1 text-sm font-semibold text-amber-800">
+                  {results.skipped.length} row(s) skipped (already registered):
+                </p>
+                <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-800">
+                  {results.skipped.map((row) => (
+                    <li key={row.row}>
+                      Row {row.row} ({row.email}): {row.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {results.failed?.length > 0 && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p className="mb-1 text-sm font-semibold text-rose-700">
                   {results.failed.length} row(s) could not be created:
                 </p>
