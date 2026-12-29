@@ -446,34 +446,10 @@ async def approve_pandit(
     client = _client()
     pandit = _get_pandit_or_404(client, pandit_id)
 
-    aadhar_status = pandit.get("aadhar_verification_status")
-    if aadhar_status not in ("verified", "skipped"):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "This Pandit Ji's Aadhaar is not verified yet. Please wait for them to complete Aadhaar "
-                "verification, or use \"Skip Aadhaar\" on this list first."
-            ),
-        )
-
-    if aadhar_status == "skipped":
-        # Skipping OTP doesn't skip having SOME Aadhaar evidence to
-        # review -- it falls back to manual card-image review instead.
-        reg_resp = (
-            client.table("pandit_registrations")
-            .select("aadhar_front_url, aadhar_back_url")
-            .eq("pandit_id", pandit_id)
-            .order("submitted_at", desc=True)
-            .limit(1)
-            .execute()
-        )
-        reg_rows = getattr(reg_resp, "data", None) or []
-        has_aadhar_images = bool(reg_rows and reg_rows[0].get("aadhar_front_url") and reg_rows[0].get("aadhar_back_url"))
-        if not has_aadhar_images:
-            raise HTTPException(
-                status_code=400,
-                detail="This Pandit Ji hasn't uploaded their Aadhaar card images yet for review.",
-            )
+    # Admin's call: a Pandit Ji can be approved whatever their Aadhaar
+    # state (verified, skipped, not started, or no card images uploaded).
+    # The state at approval time is kept in the audit log below.
+    aadhar_status = pandit.get("aadhar_verification_status") or "not_started"
 
     client.table("pandits").update(
         {
@@ -493,6 +469,7 @@ async def approve_pandit(
         payload={
             "pandit_name": pandit.get("display_name") or pandit.get("name"),
             "previous_status": pandit.get("verification_status"),
+            "aadhar_status_at_approval": aadhar_status,
         },
     )
 
