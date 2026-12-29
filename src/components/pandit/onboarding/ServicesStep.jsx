@@ -63,6 +63,27 @@ export default function ServicesStep({ onNext, onBack }) {
     });
   }
 
+  const allPujasSelected = catalog.length > 0 && catalog.every((puja) => puja.id in selected);
+
+  // Ticks every puja at once. A fee is required for each, so any that
+  // doesn't have one yet starts at the puja's standard price -- Pandit Ji
+  // can change it. Fees already typed are kept.
+  function toggleAllPujas() {
+    if (allPujasSelected) {
+      setSelected({});
+      return;
+    }
+    setSelected((current) => {
+      const next = { ...current };
+      catalog.forEach((puja) => {
+        if (!(puja.id in next) || !next[puja.id]) {
+          next[puja.id] = puja.base_price > 0 ? String(puja.base_price) : next[puja.id] || "";
+        }
+      });
+      return next;
+    });
+  }
+
   function updateFee(pujaId, value) {
     setSelected((current) => ({ ...current, [pujaId]: value }));
   }
@@ -117,6 +138,28 @@ export default function ServicesStep({ onNext, onBack }) {
         {loadingCatalog ? (
           <p className="py-6 text-center text-sm text-slate-400">{t("Loading pujas...")}</p>
         ) : (
+          <>
+          {catalog.length > 0 && (
+            <div className="mb-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-white px-3 py-2">
+                <input
+                  type="checkbox"
+                  checked={allPujasSelected}
+                  onChange={toggleAllPujas}
+                  className="h-4 w-4 rounded border-amber-300 text-maroon focus:ring-amber-200"
+                />
+                <span className="text-sm font-semibold text-slate-700">{t("Select all pujas")}</span>
+                <span className="text-xs text-slate-500">
+                  ({Object.keys(selected).length}/{catalog.length} {t("selected")})
+                </span>
+              </label>
+              {allPujasSelected && (
+                <p className="mt-1.5 text-xs text-slate-500">
+                  {t("Fees are filled in with each puja's standard price. Change any fee you charge differently.")}
+                </p>
+              )}
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {catalog.map((puja) => {
               const isChecked = puja.id in selected;
@@ -153,6 +196,7 @@ export default function ServicesStep({ onNext, onBack }) {
               );
             })}
           </div>
+          </>
         )}
       </div>
 
