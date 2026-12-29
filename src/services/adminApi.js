@@ -98,10 +98,12 @@ export function getPanditBulkTemplateUrl() {
   return `${baseURL}/admin/pandits/bulk-template`;
 }
 
-export function bulkUploadPandits(file) {
+// One batch of the sheet's rows: { start, limit } -> created / skipped /
+// failed for those rows, plus total_rows and next_start (null when done).
+export function bulkUploadPandits(file, { start = 0, limit } = {}) {
   const formData = new FormData();
   formData.append("file", file);
-  return postForm("/admin/pandits/bulk-upload", formData);
+  return postForm("/admin/pandits/bulk-upload", formData, { params: { start, limit } });
 }
 
 export function resetPanditPassword(panditId) {
