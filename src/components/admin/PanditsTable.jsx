@@ -1,3 +1,4 @@
+import SortableTh from "../common/SortableTh";
 import { TriangleAlert } from "lucide-react";
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-700",
@@ -21,18 +22,18 @@ const AADHAR_STATUS_LABELS = {
   skipped: "Aadhaar: skipped",
 };
 
-export default function PanditsTable({ pandits = [], onView, onApprove, onReject, onResetPassword, onSkipAadhar, onToggleAccountStatus }) {
+export default function PanditsTable({ pandits = [], onView, onApprove, onReject, onResetPassword, onSkipAadhar, onToggleAccountStatus, sort, onSort }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-amber-100 text-xs uppercase text-slate-400">
           <tr>
-            <th className="px-4 py-3 font-medium">Pandit Ji</th>
+            <SortableTh label="Pandit Ji" sortKey="name" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium">Phone</th>
-            <th className="px-4 py-3 font-medium">City</th>
-            <th className="px-4 py-3 font-medium">Experience</th>
-            <th className="px-4 py-3 font-medium">Requested On</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="City" sortKey="city" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Experience" sortKey="experience" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Requested On" sortKey="requested_on" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

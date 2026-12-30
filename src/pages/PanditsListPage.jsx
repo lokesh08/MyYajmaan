@@ -9,7 +9,7 @@ import { browsePandits, getMyDefaultLocation } from "../services/pandits";
 import { listMyAddresses } from "../services/clientApi";
 import { addressLocationParams, roundCoord, travelGroup } from "../utils/travel";
 import { t } from "../i18n";
-import { LocateFixed, MapPin } from "lucide-react";
+import { LocateFixed, MapPin, MapPinOff } from "lucide-react";
 
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -69,7 +69,9 @@ export default function PanditsListPage() {
 
   const [nameInput, setNameInput] = useState(name);
   const [resolvingDefault, setResolvingDefault] = useState(!hasLocation && !locationOff);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // True while the list is for the yajmaan's default address (applied
+  // automatically below); a location they pick themselves clears it.
+  const [usingDefaultAddress, setUsingDefaultAddress] = useState(false);
 
   const updateParams = useCallback(
     (changes) => {
@@ -99,7 +101,6 @@ export default function PanditsListPage() {
         loc: location ? undefined : "none",
         sort: undefined,
       });
-      setPickerOpen(false);
     },
     [updateParams],
   );
@@ -117,8 +118,10 @@ export default function PanditsListPage() {
         const label = [data?.label, data?.city].filter(Boolean).join(", ") || undefined;
         if (data?.latitude != null && data?.longitude != null) {
           setLocation({ lat: roundCoord(data.latitude), lng: roundCoord(data.longitude), label });
+          setUsingDefaultAddress(true);
         } else if (data?.pincode) {
           setLocation({ pincode: data.pincode, label: label || `PIN ${data.pincode}` });
+          setUsingDefaultAddress(true);
         }
       })
       .catch((err) => {
@@ -195,6 +198,19 @@ export default function PanditsListPage() {
 
   const locationLabel = near || (pin ? `PIN ${pin}` : t("Selected location"));
 
+  // No Pandit Ji can come to the default address: nobody nearby or
+  // travelling there (within max_km, 100 km). Bookable Pandit Ji are
+  // listed first, so the first result tells; the "location not
+  // confirmed" ones are listed everywhere and don't count.
+  const firstGroup = list.items.length ? travelGroup(list.items[0].travel) : null;
+  const hasBookablePandit = firstGroup === "nearby" || firstGroup === "travel";
+  const defaultNotServiceable = usingDefaultAddress && hasLocation && !name && !firstLoad && !error && !list.loading && !hasBookablePandit;
+
+  const chooseLocation = (location) => {
+    setUsingDefaultAddress(false);
+    setLocation(location);
+  };
+
   return (
     <section className="mx-auto max-w-[1320px] px-4 py-5 sm:px-6 lg:px-8">
       <div className="rounded-[1.8rem] border border-amber-200 bg-parchment-50 p-4 shadow-card sm:p-6">
@@ -202,6 +218,20 @@ export default function PanditsListPage() {
         <p className="mt-1 text-sm text-slate-500">
           {t("Verified Pandit Ji near you, nearest first. Many also travel further for a small travel charge.")}
         </p>
+
+        {defaultNotServiceable ? (
+          <div role="status" className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 shadow-sm sm:p-4">
+            <span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+              <MapPinOff className="h-4 w-4" />
+            </span>
+            <span>
+              <span className="block font-semibold">{t("Your default area is not serviceable yet.")}</span>
+              <span className="block text-amber-800">
+                {t("We are expanding our services and will cover your area soon. Meanwhile, you can change to an address that is serviceable.")}
+              </span>
+            </span>
+          </div>
+        ) : null}
 
         {/* Location */}
         <div className="mt-5 rounded-2xl border border-amber-200 bg-white p-3 shadow-sm sm:p-4">
@@ -224,22 +254,16 @@ export default function PanditsListPage() {
                 </>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setPickerOpen((open) => !open)}
-              disabled={resolvingDefault}
-              className="interactive-button rounded-full bg-maroon px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
-            >
-              {hasLocation ? t("Change") : t("Set location")}
-            </button>
           </div>
 
-          {pickerOpen ? (
+          {/* Always open: current location or a PIN code, no extra
+              "Set location" tap first. */}
+          {!resolvingDefault ? (
             <LocationChooser
               canUseAddresses={isAuthenticated && role === "user"}
               hasLocation={hasLocation}
-              onChoose={setLocation}
-              onClose={() => setPickerOpen(false)}
+              currentLabel={hasLocation ? near : ""}
+              onChoose={chooseLocation}
             />
           ) : null}
 
@@ -289,13 +313,16 @@ export default function PanditsListPage() {
             </div>
           ) : list.items.length === 0 ? (
             <div className="rounded-[1.25rem] border border-dashed border-amber-200 bg-white p-8 text-center">
-              <p className="text-sm text-slate-500">
-                {hasLocation ? t("No Pandit Ji serve this location yet.") : t("No Pandit Ji found for these filters.")}
-              </p>
+              {/* The notice at the top already explains an unserviceable default address. */}
+              {defaultNotServiceable ? null : (
+                <p className="text-sm text-slate-500">
+                  {hasLocation ? t("No Pandit Ji serve this location yet.") : t("No Pandit Ji found for these filters.")}
+                </p>
+              )}
               {hasLocation ? (
                 <button
                   type="button"
-                  onClick={() => setLocation(null)}
+                  onClick={() => chooseLocation(null)}
                   className="interactive-button mt-3 rounded-full bg-saffron px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500"
                 >
                   {t("Show all Pandit Ji")}
@@ -340,7 +367,7 @@ export default function PanditsListPage() {
 }
 
 /** Saved address / current location / PIN code chooser under the location bar. */
-function LocationChooser({ canUseAddresses, hasLocation, onChoose, onClose }) {
+function LocationChooser({ canUseAddresses, hasLocation, currentLabel, onChoose }) {
   const [addresses, setAddresses] = useState([]);
   const [pinInput, setPinInput] = useState("");
   const [locating, setLocating] = useState(false);
@@ -394,20 +421,27 @@ function LocationChooser({ canUseAddresses, hasLocation, onChoose, onClose }) {
           <div className="flex flex-wrap gap-2">
             {addresses.map((address) => {
               const params = addressLocationParams(address);
+              const label = [address.label, address.city].filter(Boolean).join(", ");
+              // Highlight the address the list is showing now.
+              const selected = Boolean(currentLabel) && currentLabel === label;
               return (
                 <button
                   key={address.id}
                   type="button"
-                  onClick={() =>
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setMessage("");
                     onChoose({
                       ...(params.lat !== undefined ? { lat: params.lat, lng: params.lng } : { pincode: params.pincode }),
-                      label: [address.label, address.city].filter(Boolean).join(", "),
-                    })
-                  }
-                  className="interactive-button rounded-full border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-100"
+                      label,
+                    });
+                  }}
+                  className={`interactive-button rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    selected ? "border-maroon bg-maroon text-white" : "border-amber-200 bg-amber-50/60 text-maroon hover:bg-amber-100"
+                  }`}
                 >
                   {address.label}
-                  <span className="ml-1 font-normal text-slate-500">
+                  <span className={`ml-1 font-normal ${selected ? "text-amber-100" : "text-slate-500"}`}>
                     {address.city} {address.pincode}
                   </span>
                 </button>
@@ -441,16 +475,11 @@ function LocationChooser({ canUseAddresses, hasLocation, onChoose, onClose }) {
             {t("Go")}
           </button>
         </form>
-        <span className="ml-auto flex gap-3 text-xs">
-          {hasLocation ? (
-            <button type="button" onClick={() => onChoose(null)} className="font-semibold text-slate-500 underline hover:text-maroon">
-              {t("Show all Pandit Ji")}
-            </button>
-          ) : null}
-          <button type="button" onClick={onClose} className="font-semibold text-slate-500 hover:text-maroon">
-            {t("Cancel")}
+        {hasLocation ? (
+          <button type="button" onClick={() => onChoose(null)} className="ml-auto text-xs font-semibold text-slate-500 underline hover:text-maroon">
+            {t("Show all Pandit Ji")}
           </button>
-        </span>
+        ) : null}
       </div>
       {message ? <p className="text-xs text-rose-600">{message}</p> : null}
     </div>

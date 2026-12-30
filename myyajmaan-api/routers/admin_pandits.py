@@ -24,8 +24,18 @@ from decline_tracking import get_consecutive_declines, get_decline_alerts
 from notifications import notify_user
 from permissions import require_admin_roles
 from signup_rewards import PANDIT_JOINING_BONUS, grant_pandit_joining_bonus
+from sorting import apply_sort
 
 router = APIRouter(prefix="/admin/pandits", tags=["admin-pandits"])
+
+# Column sorting (see sorting.py): table header key -> column.
+PANDIT_SORTS = {
+    "name": "display_name",
+    "city": "city",
+    "experience": "experience_years",
+    "requested_on": "created_at",
+    "status": "verification_status",
+}
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +216,8 @@ async def list_pandits_admin(
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     if status_filter not in ("all",) + STATUS_VALUES:
@@ -225,7 +237,7 @@ async def list_pandits_admin(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, PANDIT_SORTS, default=("created_at", True)).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0

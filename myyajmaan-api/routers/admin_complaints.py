@@ -23,8 +23,16 @@ from db import sanitize_or_filter_term, service_supabase
 from notifications import notify_user
 from permissions import require_admin_roles
 from wallet import credit_wallet
+from sorting import apply_sort
 
 router = APIRouter(prefix="/admin/complaints", tags=["admin-complaints"])
+
+# Column sorting (see sorting.py): table header key -> column.
+COMPLAINT_SORTS = {
+    "subject": "subject",
+    "raised": "created_at",
+    "status": "status",
+}
 
 STATUS_VALUES = ("open", "in_progress", "resolved")
 
@@ -105,6 +113,8 @@ async def list_complaints(
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     if status_filter not in ("all",) + STATUS_VALUES:
@@ -118,7 +128,7 @@ async def list_complaints(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, COMPLAINT_SORTS, default=("created_at", True)).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     _attach_details(client, rows)

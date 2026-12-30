@@ -1,4 +1,5 @@
 import { del, get, patch, post, put } from "../api";
+import { sortQuery } from "../utils/tableSort";
 
 const MULTIPART_CONFIG = { headers: { "Content-Type": undefined } };
 
@@ -47,8 +48,8 @@ export function deleteMyAddress(addressId) {
 
 // --- Bookings ---
 
-export function listMyClientBookings({ tab = "upcoming", page = 1, pageSize = 10 }) {
-  return get("/me/bookings", { params: { tab, page, page_size: pageSize } });
+export function listMyClientBookings({ tab = "upcoming", page = 1, pageSize = 10, sort }) {
+  return get("/me/bookings", { params: { tab, page, page_size: pageSize, ...sortQuery(sort) } });
 }
 
 export function getMyBookingCounts() {

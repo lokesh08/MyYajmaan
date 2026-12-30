@@ -23,8 +23,17 @@ from audit import write_audit_log
 from db import sanitize_or_filter_term, service_supabase
 from notifications import notify_user
 from permissions import require_admin_roles
+from sorting import apply_sort
 
 router = APIRouter(prefix="/admin/package-bookings", tags=["admin-package-bookings"])
+
+# Column sorting (see sorting.py): table header key -> column.
+PACKAGE_BOOKING_SORTS = {
+    "requested_date": "booking_date",
+    "amount": "amount",
+    "status": "status",
+    "created_at": "created_at",
+}
 
 # The package-specific portion of the lifecycle -- once a Pandit Ji is
 # assigned, status becomes the existing "pending_pandit" and this
@@ -95,6 +104,8 @@ async def list_package_bookings(
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     if status_filter not in ("all",) + STATUS_VALUES:
@@ -110,7 +121,7 @@ async def list_package_bookings(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, PACKAGE_BOOKING_SORTS, default=("created_at", True)).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     _attach_details(client, rows)

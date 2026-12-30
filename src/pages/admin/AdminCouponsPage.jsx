@@ -5,6 +5,8 @@ import CouponsTable from "../../components/admin/CouponsTable";
 import CouponFormModal from "../../components/admin/CouponFormModal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { showError, showSuccess } from "../../utils/toaster";
+import Pagination from "../../components/common/Pagination";
+import { useTableSort } from "../../components/common/SortableTh";
 
 const TABS = [
   { key: "general", label: "All Coupons" },
@@ -18,6 +20,8 @@ export default function AdminCouponsPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [coupons, setCoupons] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -37,7 +41,7 @@ export default function AdminCouponsPage() {
 
   useEffect(() => {
     setLoading(true);
-    listCoupons({ type: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listCoupons({ type: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setCoupons(data?.items || []);
         setTotal(data?.total || 0);
@@ -47,9 +51,8 @@ export default function AdminCouponsPage() {
         setTotal(0);
       })
       .finally(() => setLoading(false));
-  }, [tab, debouncedSearch, page, refreshKey]);
+  }, [tab, debouncedSearch, page, refreshKey, sort]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function handleChanged() {
     setRefreshKey((key) => key + 1);
@@ -108,37 +111,12 @@ export default function AdminCouponsPage() {
       {loading ? (
         <p className="py-10 text-center text-sm text-slate-400">Loading coupons...</p>
       ) : (
-        <CouponsTable coupons={coupons} onEdit={(coupon) => setFormCoupon(coupon)} onDelete={(coupon) => setDeleteTarget(coupon)} />
+        <CouponsTable
+          sort={sort}
+          onSort={onSort} coupons={coupons} onEdit={(coupon) => setFormCoupon(coupon)} onDelete={(coupon) => setDeleteTarget(coupon)} />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          Showing {coupons.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} coupons
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="coupons" />
 
       <CouponFormModal
         coupon={formCoupon || null}

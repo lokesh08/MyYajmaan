@@ -12,8 +12,17 @@ from invoicing import generate_invoice_pdf, get_or_create_invoice
 from notifications import notify_user
 from permissions import require_roles
 from wallet import credit_wallet, debit_wallet
+from sorting import apply_sort
 
 router = APIRouter(prefix="/me/bookings", tags=["client-bookings"])
+
+# Column sorting (see sorting.py): table header key -> column.
+MY_BOOKING_SORTS = {
+    "date": "booking_date",
+    "timeslot": "muhurat_time_slot",
+    "amount": "amount",
+    "status": "status",
+}
 
 # Same placeholder used by pandits.py/admin_pandits.py for every other
 # pandit-facing photo in the app -- a bundled frontend asset (not a
@@ -206,6 +215,8 @@ async def list_my_bookings(
     tab: str = Query(default="upcoming"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_roles("user")),
 ):
     if tab not in TAB_STATUSES:
@@ -221,7 +232,7 @@ async def list_my_bookings(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("booking_date", desc=(tab != "upcoming")).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, MY_BOOKING_SORTS, default=("booking_date", tab != "upcoming")).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0

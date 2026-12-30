@@ -4,6 +4,8 @@ import Modal from "../../components/Modal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { createFestival, deleteFestival, listAdminFestivals, updateFestival } from "../../services/adminApi";
 import { showError, showSuccess } from "../../utils/toaster";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
+import { sortRows } from "../../utils/tableSort";
 
 // Festival calendar: the home page's "Upcoming Festivals" / "Coming up"
 // lists and the festival-date check for pujas linked to a festival
@@ -115,6 +117,8 @@ function FestivalFormModal({ festival, onClose, onSaved }) {
 }
 
 export default function AdminFestivalsPage() {
+  // Click a column header to sort (rows already loaded, so in the browser).
+  const { sort, onSort } = useTableSort();
   const [tab, setTab] = useState("upcoming");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -153,6 +157,11 @@ export default function AdminFestivalsPage() {
   const term = search.trim().toLowerCase();
   const visible = term ? items.filter((f) => (f.title || "").toLowerCase().includes(term)) : items;
 
+  const sortedVisible = sortRows(visible, sort, {
+    title: (b) => b.title,
+    date: (b) => b.start_date,
+    highlight: (b) => b.highlight,
+  });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -190,14 +199,14 @@ export default function AdminFestivalsPage() {
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Festival</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Home page</th>
+                <SortableTh label="Festival" sortKey="title" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label="Date" sortKey="date" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label="Home page" sortKey="highlight" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-amber-50">
-              {visible.map((festival) => (
+              {sortedVisible.map((festival) => (
                 <tr key={festival.id}>
                   <td className="px-4 py-3">
                     <p className="font-semibold text-slate-700">{festival.title}</p>

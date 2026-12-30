@@ -11,6 +11,7 @@ import {
   getKnownActions,
   getKnownEntities,
 } from "../../utils/auditFormatting";
+import Pagination from "../../components/common/Pagination";
 
 const PAGE_SIZE = 25;
 const KNOWN_ACTIONS = getKnownActions();
@@ -45,7 +46,6 @@ export default function AdminAuditPage() {
       .finally(() => setLoading(false));
   }, [action, entity, dateFrom, dateTo, page]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const hasFilters = action || entity || dateFrom || dateTo;
 
   function clearFilters() {
@@ -175,34 +175,7 @@ export default function AdminAuditPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          Showing {events.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} events
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="events" />
 
       <AuditDetailModal event={selectedEvent} open={Boolean(selectedEvent)} onClose={() => setSelectedEvent(null)} />
     </div>

@@ -4,6 +4,8 @@ import useLiveRefresh from "../../hooks/useLiveRefresh";
 import { getPackageBookingStatusCounts, listPackageBookings } from "../../services/adminApi";
 import PackageBookingsTable from "../../components/admin/PackageBookingsTable";
 import PackageBookingDetailModal from "../../components/admin/PackageBookingDetailModal";
+import Pagination from "../../components/common/Pagination";
+import { useTableSort } from "../../components/common/SortableTh";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -19,6 +21,8 @@ export default function AdminPackagePujaBookingsPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [bookings, setBookings] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ all: 0, pending_review: 0, quoted: 0, paid_pending_assignment: 0 });
@@ -44,7 +48,7 @@ export default function AdminPackagePujaBookingsPage() {
 
   useEffect(() => {
     if (!silentRef.current) setLoading(true);
-    listPackageBookings({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listPackageBookings({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setBookings(data?.items || []);
         setTotal(data?.total || 0);
@@ -58,13 +62,12 @@ export default function AdminPackagePujaBookingsPage() {
         setLoading(false);
         silentRef.current = false;
       });
-  }, [tab, debouncedSearch, page, refreshKey]);
+  }, [tab, debouncedSearch, page, refreshKey, sort]);
 
   useEffect(() => {
     getPackageBookingStatusCounts(debouncedSearch).then(setCounts).catch(() => {});
   }, [debouncedSearch, refreshKey]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function handleChanged() {
     setRefreshKey((key) => key + 1);
@@ -106,37 +109,12 @@ export default function AdminPackagePujaBookingsPage() {
       {loading ? (
         <p className="py-10 text-center text-sm text-slate-400">Loading package puja requests...</p>
       ) : (
-        <PackageBookingsTable bookings={bookings} onView={(booking) => setViewBookingId(booking.id)} />
+        <PackageBookingsTable
+          sort={sort}
+          onSort={onSort} bookings={bookings} onView={(booking) => setViewBookingId(booking.id)} />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          Showing {bookings.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} requests
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="requests" />
 
       <PackageBookingDetailModal
         bookingId={viewBookingId}

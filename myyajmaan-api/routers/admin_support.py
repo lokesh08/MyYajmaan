@@ -7,8 +7,17 @@ from pydantic import BaseModel, Field
 from audit import write_audit_log
 from db import service_supabase
 from permissions import require_admin_roles
+from sorting import apply_sort
 
 router = APIRouter(prefix="/admin/support", tags=["admin-support"])
+
+# Column sorting (see sorting.py): table header key -> column.
+SUPPORT_SORTS = {
+    "name": "first_name",
+    "contact": "email",
+    "submitted": "created_at",
+    "status": "status",
+}
 
 STATUS_VALUES = ("new", "in_progress", "resolved")
 
@@ -55,6 +64,8 @@ async def list_support_requests(
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     if status_filter not in ("all",) + STATUS_VALUES:
@@ -68,7 +79,7 @@ async def list_support_requests(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, SUPPORT_SORTS, default=("created_at", True)).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0

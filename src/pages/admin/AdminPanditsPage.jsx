@@ -16,6 +16,8 @@ import PanditBulkUploadModal from "../../components/admin/PanditBulkUploadModal"
 import PanditResetPasswordModal from "../../components/admin/PanditResetPasswordModal";
 import PanditAccountStatusDialog from "../../components/admin/PanditAccountStatusDialog";
 import { showError, showSuccess } from "../../utils/toaster";
+import Pagination from "../../components/common/Pagination";
+import { useTableSort } from "../../components/common/SortableTh";
 
 const TABS = [
   { key: "pending", label: "Pending" },
@@ -31,6 +33,8 @@ export default function AdminPanditsPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [pandits, setPandits] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ all: 0, pending: 0, approved: 0, rejected: 0 });
@@ -56,7 +60,7 @@ export default function AdminPanditsPage() {
 
   useEffect(() => {
     setLoading(true);
-    listPandits({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listPandits({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setPandits(data?.items || []);
         setTotal(data?.total || 0);
@@ -66,13 +70,12 @@ export default function AdminPanditsPage() {
         setTotal(0);
       })
       .finally(() => setLoading(false));
-  }, [tab, debouncedSearch, page, refreshKey]);
+  }, [tab, debouncedSearch, page, refreshKey, sort]);
 
   useEffect(() => {
     getPanditStatusCounts(debouncedSearch).then(setCounts).catch(() => {});
   }, [debouncedSearch, refreshKey]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function handleChanged() {
     setRefreshKey((key) => key + 1);
@@ -179,6 +182,8 @@ export default function AdminPanditsPage() {
         <p className="py-10 text-center text-sm text-slate-400">Loading Pandit Ji requests...</p>
       ) : (
         <PanditsTable
+          sort={sort}
+          onSort={onSort}
           pandits={pandits}
           onView={(pandit) => setViewPanditId(pandit.id)}
           onApprove={(pandit) => setApproveTarget(pandit)}
@@ -189,34 +194,7 @@ export default function AdminPanditsPage() {
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          Showing {pandits.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} Pandit Ji
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="Pandit Ji" />
 
       <PanditViewModal panditId={viewPanditId} open={Boolean(viewPanditId)} onClose={() => setViewPanditId(null)} />
 

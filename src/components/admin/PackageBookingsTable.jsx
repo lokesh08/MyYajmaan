@@ -1,3 +1,4 @@
+import SortableTh from "../common/SortableTh";
 const STATUS_STYLES = {
   pending_review: "bg-amber-100 text-amber-700",
   quoted: "bg-sky-100 text-sky-700",
@@ -10,7 +11,7 @@ const STATUS_LABELS = {
   paid_pending_assignment: "Awaiting Pandit Assignment",
 };
 
-export default function PackageBookingsTable({ bookings = [], onView }) {
+export default function PackageBookingsTable({ bookings = [], onView, sort, onSort }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
@@ -18,9 +19,9 @@ export default function PackageBookingsTable({ bookings = [], onView }) {
           <tr>
             <th className="px-4 py-3 font-medium">Puja</th>
             <th className="px-4 py-3 font-medium">Yajmaan</th>
-            <th className="px-4 py-3 font-medium">Requested Date</th>
-            <th className="px-4 py-3 font-medium">Amount</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="Requested Date" sortKey="requested_date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Amount" sortKey="amount" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

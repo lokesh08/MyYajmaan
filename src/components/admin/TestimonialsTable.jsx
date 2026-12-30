@@ -1,3 +1,4 @@
+import SortableTh from "../common/SortableTh";
 import { setReviewStatus } from "../../services/adminApi";
 import { showError } from "../../utils/toaster";
 import { Camera } from "lucide-react";
@@ -18,7 +19,7 @@ function initials(name) {
     .toUpperCase();
 }
 
-export default function TestimonialsTable({ reviews = [], onView, onStatusChanged }) {
+export default function TestimonialsTable({ reviews = [], onView, onStatusChanged, sort, onSort }) {
   async function handleTogglePublish(review) {
     const nextStatus = review.status === "published" ? "hidden" : "published";
     try {
@@ -35,9 +36,9 @@ export default function TestimonialsTable({ reviews = [], onView, onStatusChange
         <thead className="border-b border-amber-100 text-xs uppercase text-slate-400">
           <tr>
             <th className="px-4 py-3 font-medium">Reviewer</th>
-            <th className="px-4 py-3 font-medium">Rating</th>
+            <SortableTh label="Rating" sortKey="rating" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium">Review</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

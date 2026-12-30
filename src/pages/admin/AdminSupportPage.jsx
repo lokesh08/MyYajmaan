@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { getSupportStatusCounts, listSupportRequests } from "../../services/adminApi";
 import SupportTable from "../../components/admin/SupportTable";
 import SupportViewModal from "../../components/admin/SupportViewModal";
+import Pagination from "../../components/common/Pagination";
+import { useTableSort } from "../../components/common/SortableTh";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -18,6 +20,8 @@ export default function AdminSupportPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [requests, setRequests] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ all: 0, new: 0, in_progress: 0, resolved: 0 });
@@ -36,7 +40,7 @@ export default function AdminSupportPage() {
 
   useEffect(() => {
     setLoading(true);
-    listSupportRequests({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listSupportRequests({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setRequests(data?.items || []);
         setTotal(data?.total || 0);
@@ -46,13 +50,12 @@ export default function AdminSupportPage() {
         setTotal(0);
       })
       .finally(() => setLoading(false));
-  }, [tab, debouncedSearch, page, refreshKey]);
+  }, [tab, debouncedSearch, page, refreshKey, sort]);
 
   useEffect(() => {
     getSupportStatusCounts(debouncedSearch).then(setCounts).catch(() => {});
   }, [debouncedSearch, refreshKey]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function handleChanged() {
     setRefreshKey((key) => key + 1);
@@ -87,37 +90,12 @@ export default function AdminSupportPage() {
       {loading ? (
         <p className="py-10 text-center text-sm text-slate-400">Loading support requests...</p>
       ) : (
-        <SupportTable requests={requests} onView={(request) => setViewMessageId(request.id)} />
+        <SupportTable
+          sort={sort}
+          onSort={onSort} requests={requests} onView={(request) => setViewMessageId(request.id)} />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          Showing {requests.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} requests
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="requests" />
 
       <SupportViewModal
         messageId={viewMessageId}

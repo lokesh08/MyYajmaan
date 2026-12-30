@@ -1,3 +1,4 @@
+import SortableTh from "../common/SortableTh";
 const STATUS_STYLES = {
   active: "bg-emerald-100 text-emerald-700",
   inactive: "bg-slate-100 text-slate-600",
@@ -14,17 +15,17 @@ function formatDiscount(coupon) {
   return coupon.discount_type === "percentage" ? `${coupon.discount_value}% Off` : `₹${coupon.discount_value} Off`;
 }
 
-export default function CouponsTable({ coupons = [], onEdit, onDelete }) {
+export default function CouponsTable({ coupons = [], onEdit, onDelete, sort, onSort }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-amber-100 text-xs uppercase text-slate-400">
           <tr>
-            <th className="px-4 py-3 font-medium">Code</th>
-            <th className="px-4 py-3 font-medium">Discount</th>
-            <th className="px-4 py-3 font-medium">Valid Till</th>
+            <SortableTh label="Code" sortKey="code" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Discount" sortKey="discount" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Valid Till" sortKey="valid_till" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium">Usage</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

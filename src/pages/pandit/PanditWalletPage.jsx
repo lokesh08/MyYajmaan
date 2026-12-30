@@ -6,6 +6,8 @@ import { getMyWallet, requestWithdrawal } from "../../services/panditApi";
 import { showError, showSuccess } from "../../utils/toaster";
 import LockedNotice from "../../components/pandit/LockedNotice";
 import { t } from "../../i18n";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
+import { sortRows } from "../../utils/tableSort";
 
 const WITHDRAWAL_STATUS_STYLES = {
   pending: "bg-amber-50 text-amber-700",
@@ -22,6 +24,8 @@ const REASON_LABELS = {
 };
 
 export default function PanditWalletPage() {
+  // Click a column header to sort (rows already loaded, so in the browser).
+  const { sort, onSort } = useTableSort();
   const { stage, rejectionReason } = usePanditPortal();
   const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +77,13 @@ export default function PanditWalletPage() {
     return <p className="py-10 text-center text-sm text-slate-400">{t("Loading your wallet...")}</p>;
   }
 
+  const sortedTransactions = sortRows(wallet?.transactions, sort, {
+    date: (b) => b.created_at,
+    reason: (b) => b.reason,
+    type: (b) => b.type,
+    amount: (b) => b.amount,
+    balance_after: (b) => b.balance_after,
+  });
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-2xl font-semibold text-maroon">{t("My Wallet")}</h1>
@@ -149,11 +160,11 @@ export default function PanditWalletPage() {
         <table className="w-full min-w-[600px] text-left text-sm">
           <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">{t("Date")}</th>
-              <th className="px-4 py-3">{t("Reason")}</th>
-              <th className="px-4 py-3">{t("Type")}</th>
-              <th className="px-4 py-3 text-right">{t("Amount")}</th>
-              <th className="px-4 py-3 text-right">{t("Balance After")}</th>
+              <SortableTh label={t("Date")} sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+              <SortableTh label={t("Reason")} sortKey="reason" sort={sort} onSort={onSort} className="px-4 py-3" />
+              <SortableTh label={t("Type")} sortKey="type" sort={sort} onSort={onSort} className="px-4 py-3" />
+              <SortableTh label={t("Amount")} sortKey="amount" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
+              <SortableTh label={t("Balance After")} sortKey="balance_after" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
             </tr>
           </thead>
           <tbody className="divide-y divide-amber-50">
@@ -164,7 +175,7 @@ export default function PanditWalletPage() {
                 </td>
               </tr>
             ) : (
-              wallet.transactions.map((txn) => (
+              sortedTransactions.map((txn) => (
                 <tr key={txn.id}>
                   <td className="px-4 py-3 text-slate-500">{new Date(txn.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3 capitalize text-slate-700">{t(REASON_LABELS[txn.reason] || (txn.reason || "").replace(/_/g, " "))}</td>

@@ -15,6 +15,8 @@ import {
 import { showError, showSuccess } from "../../utils/toaster";
 import StatCard from "../../components/admin/StatCard";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
+import SharedPagination from "../../components/common/Pagination";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
 
 const PAGE_SIZE = 15;
 
@@ -41,37 +43,9 @@ function RoleBadge({ role }) {
   );
 }
 
+// Shared paging bar (First / Previous / Next / Last); hidden when one page holds everything.
 function Pagination({ page, setPage, total, pageSize = PAGE_SIZE }) {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  if (total <= pageSize) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-      <span>
-        Showing {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, total)} of {total}
-      </span>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          disabled={page <= 1}
-          onClick={() => setPage((c) => Math.max(1, c - 1))}
-          className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Previous
-        </button>
-        <span className="px-2 py-1.5">
-          Page {page} of {totalPages}
-        </span>
-        <button
-          type="button"
-          disabled={page >= totalPages}
-          onClick={() => setPage((c) => Math.min(totalPages, c + 1))}
-          className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
-    </div>
-  );
+  return <SharedPagination page={page} total={total} pageSize={pageSize} onPageChange={setPage} hideWhenSinglePage />;
 }
 
 const filterInputClass =
@@ -90,6 +64,8 @@ function WalletLedgerTab() {
   const [total, setTotal] = useState(0);
   const [reasons, setReasons] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
 
   useEffect(() => {
     listWalletTransactionReasons().then(setReasons).catch(() => {});
@@ -104,14 +80,14 @@ function WalletLedgerTab() {
 
   useEffect(() => {
     setLoading(true);
-    listWalletTransactions({ role, type, reason, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listWalletTransactions({ role, type, reason, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setItems(data?.items || []);
         setTotal(data?.total || 0);
       })
       .catch(() => showError("Could not load wallet transactions."))
       .finally(() => setLoading(false));
-  }, [role, type, reason, debouncedSearch, page]);
+  }, [role, type, reason, debouncedSearch, page, sort]);
 
   return (
     <div className="space-y-4">
@@ -152,12 +128,12 @@ function WalletLedgerTab() {
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Date</th>
+                <SortableTh label="Date" sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3">User</th>
-                <th className="px-4 py-3">Reason</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3 text-right">Amount</th>
-                <th className="px-4 py-3 text-right">Balance After</th>
+                <SortableTh label="Reason" sortKey="reason" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label="Type" sortKey="type" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label="Amount" sortKey="amount" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
+                <SortableTh label="Balance After" sortKey="balance_after" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
               </tr>
             </thead>
             <tbody className="divide-y divide-amber-50">
@@ -222,6 +198,8 @@ function BookingPaymentsTab() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -235,14 +213,14 @@ function BookingPaymentsTab() {
 
   useEffect(() => {
     setLoading(true);
-    listBookingPayments({ status, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listBookingPayments({ status, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setItems(data?.items || []);
         setTotal(data?.total || 0);
       })
       .catch(() => showError("Could not load booking payments."))
       .finally(() => setLoading(false));
-  }, [status, debouncedSearch, page]);
+  }, [status, debouncedSearch, page, sort]);
 
   return (
     <div className="space-y-4">
@@ -271,12 +249,12 @@ function BookingPaymentsTab() {
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Date</th>
+                <SortableTh label="Date" sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3">Customer</th>
                 <th className="px-4 py-3">Pandit Ji</th>
-                <th className="px-4 py-3 text-right">Amount</th>
-                <th className="px-4 py-3">Payment Ref</th>
-                <th className="px-4 py-3">Status</th>
+                <SortableTh label="Amount" sortKey="amount" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
+                <SortableTh label="Payment Ref" sortKey="payment_ref" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3">Fee / Refund</th>
               </tr>
             </thead>
