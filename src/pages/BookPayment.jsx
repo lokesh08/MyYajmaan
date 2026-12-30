@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { get } from '../api';
 import { useAuth } from '../context/AuthContext';
 import BookingStepper from '../components/BookingStepper';
+import { stepNumber } from '../utils/bookingSteps';
 import BookingFrame from '../components/BookingFrame';
 import CouponsShowcase from '../components/CouponsShowcase';
 import ThemeDialog from '../components/ThemeDialog';
@@ -270,7 +271,7 @@ export default function BookPayment() {
         { label: t("Total: ₹{value}", { value: payableAmount.toFixed(2) }) },
       ]}
     >
-      <BookingStepper currentStep={5} />
+      <BookingStepper currentStep={stepNumber('payment')} />
       <div className="mt-6">
         <div className="flex items-center justify-between rounded-[1.25rem] border border-amber-100 bg-gradient-to-r from-amber-50 via-white to-amber-50/70 p-4 shadow-sm">
           <div>

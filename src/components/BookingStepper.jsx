@@ -1,35 +1,38 @@
 import { t } from "../i18n";
-// Order matches utils/bookingSteps.js (the address is chosen first).
+// Customers see three simple steps; utils/bookingSteps.js stepNumber()
+// maps each booking page onto one of them (address and date & time are
+// part of "Choose your puja"). A currentStep past the last step means
+// every step is done (the booking confirmation page).
 const NORMAL_STEPS = [
-  'Puja',
-  'Address',
-  'Date & Time',
-  'Pandit',
+  'Choose your puja',
+  'Select Pandit',
   'Payment',
-  'Confirmation',
 ];
 
 // A package puja has no Pandit-picker or Payment step at booking time
 // (admin assigns a Pandit Ji and payment only happens after a quote) --
 // see BookPackageDetails.jsx/BookPackageConfirmation.jsx.
 export const PACKAGE_STEPS = [
-  'Puja',
-  'Address',
-  'Date & Time',
+  'Choose your puja',
   'Requirements',
-  'Submitted',
+  'Get your quote',
 ];
 
 export default function BookingStepper({ currentStep = 1, steps = NORMAL_STEPS }) {
+  const allDone = currentStep > steps.length;
   return (
     <>
-      {/* Phones: "Step 2 of 6 · Date & Time" plus a segmented bar -- the
-          six-pill row below is ~830px wide and scrolled the current step
-          out of view on a phone. */}
+      {/* Phones: "Step 2 of 3 · Select Pandit" plus a segmented bar. */}
       <div className="mb-5 sm:hidden">
         <p className="text-sm font-semibold text-maroon">
-          {t("Step {current} of {total}", { current: currentStep, total: steps.length })}
-          <span className="font-normal text-slate-500"> · {t(steps[currentStep - 1])}</span>
+          {allDone ? (
+            t("All steps done")
+          ) : (
+            <>
+              {t("Step {current} of {total}", { current: currentStep, total: steps.length })}
+              <span className="font-normal text-slate-500"> · {t(steps[currentStep - 1])}</span>
+            </>
+          )}
         </p>
         <div
           className="mt-2 flex gap-1"
@@ -37,7 +40,7 @@ export default function BookingStepper({ currentStep = 1, steps = NORMAL_STEPS }
           aria-label={t("Booking progress")}
           aria-valuemin={1}
           aria-valuemax={steps.length}
-          aria-valuenow={currentStep}
+          aria-valuenow={Math.min(currentStep, steps.length)}
         >
           {steps.map((step, index) => (
             <span

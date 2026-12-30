@@ -130,7 +130,7 @@ export default function BookingPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.26em] text-amber-100">{t("Browse Pujas")}</p>
             <h1 className="mt-1 font-serif text-3xl font-semibold">{t("Choose your sacred ritual")}</h1>
           </div>
-          <div className="rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm">{t("Step 1 of 6")}</div>
+          <div className="rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm">{t("Step 1 of 3")}</div>
         </div>
       </div>
 

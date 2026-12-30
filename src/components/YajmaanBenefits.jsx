@@ -15,7 +15,7 @@ const benefits = [
   },
   {
     title: "Book in Minutes",
-    description: "Choose your puja, pick a shubh time, and confirm your booking in just a few simple steps.",
+    description: "Book in 3 simple steps: choose your puja, select your Pandit Ji and pay.",
     icon: (
       <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className="h-8 w-8">
         <rect x="9" y="12" width="30" height="27" rx="4" stroke="currentColor" strokeWidth="2.4" />

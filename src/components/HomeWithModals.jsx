@@ -8,16 +8,40 @@ import { useAuth } from "../context/AuthContext";
 import { showInfo } from "../utils/toaster";
 import { t } from "../i18n";
 import PanditJoinBenefits from "./PanditJoinBenefits";
-import { BadgeCheck, Gift, Headset, IndianRupee, Link2, Share2, ShieldCheck, Smartphone, Sparkles, UserPlus, Wallet } from "lucide-react";
+import { BadgeCheck, Gift, Headset, IndianRupee, Link2, Search, Share2, ShieldCheck, Smartphone, Sparkles, UserPlus, Wallet } from "lucide-react";
 import { DiyaIcon } from "./icons/SacredIcons";
 
-// "Why Choose Our Pandit Ji" -- icon, title, one line of detail.
+// "Why Choose Our Pandit Ji" -- icon and title on the card. The detail
+// lines are kept for ConditionsNote, which is switched off for now.
 const PROMISES = [
   { icon: <ShieldCheck className="h-5 w-5" />, title: "Verified & Experienced", detail: "Our Pandit Ji are profile verified and experienced." },
   { icon: <IndianRupee className="h-5 w-5" />, title: "Fair & Transparent Pricing", detail: "No hidden charges, clear dakshina and puja cost." },
   { icon: <Smartphone className="h-5 w-5" />, title: "Convenient Booking", detail: "Book online anytime, from anywhere." },
   { icon: <Headset className="h-5 w-5" />, title: "Easy Booking & Support", detail: "Get help from our support team whenever you need." },
 ];
+
+// Collapsed "*Terms & conditions" at the bottom of a home card: the small
+// print that used to sit under each heading, as "Title: detail" so each
+// line makes sense on its own. `tone` matches the card.
+// eslint-disable-next-line no-unused-vars -- switched off for now, see below
+function ConditionsNote({ items, tone = "light" }) {
+  const dark = tone === "dark";
+  return (
+    <details className={`group mt-3 text-xs ${dark ? "text-amber-100/90" : "text-slate-500"}`}>
+      <summary className={`inline-flex cursor-pointer list-none items-center gap-1 font-semibold underline decoration-dotted underline-offset-2 [&::-webkit-details-marker]:hidden ${dark ? "text-gold/90" : "text-saffron"}`}>
+        *{t("Terms & conditions")}
+        <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+      </summary>
+      <ul className="mt-2 list-disc space-y-1 pl-4 leading-5">
+        {items.map((item) => (
+          <li key={item.title}>
+            <span className={`font-semibold ${dark ? "text-amber-50" : "text-slate-700"}`}>{item.title}:</span> {item.detail}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 function formatCountdown(ms) {
   if (ms <= 0) return "00:00:00";
@@ -43,12 +67,26 @@ export default function HomeWithModals() {
   // "N verified Pandit Ji" on the Why Choose card -- the real total of
   // approved Pandit Ji (1 row requested, only the total is used).
   const [verifiedCount, setVerifiedCount] = useState(0);
+  const [panditSearch, setPanditSearch] = useState("");
 
   useEffect(() => {
     const { promise, controller } = withAbortGet("/pandits/browse", { params: { page: 1, page_size: 1 } });
     promise.then((data) => setVerifiedCount(Number(data?.total) || 0)).catch(() => {});
     return () => controller.abort();
   }, []);
+
+  // Quick search: a 6-digit PIN code searches by location, anything else
+  // by name -- the same ?pin= / ?q= the Find Pandit Ji page reads.
+  function handlePanditSearch(event) {
+    event.preventDefault();
+    const query = panditSearch.trim();
+    if (!query) {
+      navigate("/pandits");
+      return;
+    }
+    const params = /^\d{6}$/.test(query) ? { pin: query, near: query } : { q: query };
+    navigate(`/pandits?${new URLSearchParams(params).toString()}`);
+  }
 
   // keep refs to controllers so we can abort on unmount
   const muhratControllerRef = useRef(null);
@@ -143,6 +181,14 @@ export default function HomeWithModals() {
 
   const muhratActive = muhrat && muhrat.active;
 
+  // Refer & Earn "How it works": titles on the card, details in the
+  // card's "*Terms & conditions".
+  const referSteps = [
+    { icon: <Share2 className="h-3.5 w-3.5" />, title: t("Share your link"), detail: t("Send it on WhatsApp, SMS or anywhere.") },
+    { icon: <UserPlus className="h-3.5 w-3.5" />, title: t("Friend signs up"), detail: t("You earn {amount} in your wallet.", { amount: rewards.signupReward }) },
+    { icon: <DiyaIcon className="h-3.5 w-3.5" />, title: t("Friend books their first puja"), detail: t("You earn {amount} more.", { amount: rewards.bookingReward }) },
+  ];
+
   return (
     <div className="grid gap-3 lg:grid-cols-3">
       {/* Shubh Muhurat offer, when one is live -- full width above the cards. */}
@@ -203,12 +249,8 @@ export default function HomeWithModals() {
               (referral_signup / referral_first_booking). */}
           <div className="mt-4">
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold/90">{t("How it works")}</p>
-            <ol className="relative mt-2 space-y-3 border-l border-dashed border-gold/40 pl-5">
-              {[
-                { icon: <Share2 className="h-3.5 w-3.5" />, title: t("Share your link"), detail: t("Send it on WhatsApp, SMS or anywhere.") },
-                { icon: <UserPlus className="h-3.5 w-3.5" />, title: t("Friend signs up"), detail: t("You earn {amount} in your wallet.", { amount: rewards.signupReward }) },
-                { icon: <DiyaIcon className="h-3.5 w-3.5" />, title: t("Friend books their first puja"), detail: t("You earn {amount} more.", { amount: rewards.bookingReward }) },
-              ].map((step) => (
+            <ol className="relative ml-3.5 mt-3 space-y-4 border-l border-dashed border-gold/40 pl-6">
+              {referSteps.map((step) => (
                 <li key={step.title} className="relative">
                   <span
                     aria-hidden="true"
@@ -216,11 +258,13 @@ export default function HomeWithModals() {
                   >
                     {step.icon}
                   </span>
-                  <span className="block text-sm font-semibold text-amber-50">{step.title}</span>
-                  <span className="block text-xs text-amber-100/80">{step.detail}</span>
+                  <span className="block pt-1 text-sm font-semibold leading-5 text-amber-50">{step.title}</span>
                 </li>
               ))}
             </ol>
+            {/* Terms & conditions hidden for now -- restore with the "*"
+                after each step title above:
+            <ConditionsNote tone="dark" items={referSteps} /> */}
           </div>
 
           {/* Pinned to the bottom so the card's height matches its neighbours. */}
@@ -244,17 +288,40 @@ export default function HomeWithModals() {
         <h2 className="font-serif text-lg font-semibold text-maroon">{t("Why Choose Our Pandit Ji")}</h2>
         <ul className="mt-3 space-y-3">
           {PROMISES.map((item) => (
-            <li key={item.title} className="flex items-start gap-3">
+            <li key={item.title} className="flex items-center gap-3">
               <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-50 to-amber-100 text-lg font-bold text-maroon ring-1 ring-amber-200">
                 {item.icon}
               </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-slate-800">{t(item.title)}</span>
-                <span className="block text-xs leading-5 text-slate-500">{t(item.detail)}</span>
-              </span>
+              <span className="min-w-0 text-sm font-semibold text-slate-800">{t(item.title)}</span>
             </li>
           ))}
         </ul>
+        {/* Terms & conditions hidden for now -- restore with the "*"
+            after each title above:
+        <ConditionsNote items={PROMISES.map((item) => ({ title: t(item.title), detail: t(item.detail) }))} /> */}
+
+        {/* Quick search into the Find Pandit Ji page. */}
+        <form onSubmit={handlePanditSearch} className="mt-4 flex items-center gap-2" role="search">
+          <label htmlFor="home-pandit-search" className="sr-only">{t("Search Pandit Ji by name or PIN code")}</label>
+          <span className="relative min-w-0 flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="home-pandit-search"
+              type="search"
+              value={panditSearch}
+              onChange={(event) => setPanditSearch(event.target.value)}
+              placeholder={t("Search Pandit Ji")}
+              maxLength={60}
+              className="min-h-[40px] w-full rounded-full border border-amber-200 bg-amber-50/40 pl-9 pr-3 text-sm text-slate-800 outline-none transition focus:border-saffron focus:bg-white"
+            />
+          </span>
+          <button
+            type="submit"
+            className="interactive-button min-h-[40px] shrink-0 rounded-full border border-maroon px-4 text-sm font-semibold text-maroon transition hover:bg-maroon hover:text-white"
+          >
+            {t("Search")}
+          </button>
+        </form>
 
         {/* Live count of approved Pandit Ji + a way to browse them,
             pinned to the bottom so the card fills its height. */}
