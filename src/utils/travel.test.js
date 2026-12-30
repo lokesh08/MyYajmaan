@@ -39,6 +39,11 @@ test("addressLocationParams prefers the pin, keeps the PIN code", () => {
   });
   assert.deepEqual(addressLocationParams({ pincode: "305 001" }), { pincode: "305001" });
   assert.equal(roundCoord("x"), undefined);
+  // A saved address without a map pin: use its PIN code, never 0,0.
+  assert.equal(roundCoord(null), undefined);
+  assert.equal(roundCoord(""), undefined);
+  assert.equal(roundCoord(0), 0);
+  assert.deepEqual(addressLocationParams({ latitude: null, longitude: null, pincode: "221001" }), { pincode: "221001" });
 });
 
 test("priceBreakdown: GST on platform fee + travel, coupon never touches travel", () => {

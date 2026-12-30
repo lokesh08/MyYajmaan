@@ -44,6 +44,9 @@ export function travelCharge(travel) {
 
 /** ~100 m precision: enough for distance bands, kinder to privacy and caching. */
 export function roundCoord(value) {
+  // Number(null) and Number("") are 0 -- a missing coordinate must stay
+  // missing, not become the point 0,0 in the ocean.
+  if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) return undefined;
   const num = Number(value);
   return Number.isFinite(num) ? Math.round(num * 1000) / 1000 : undefined;
 }
