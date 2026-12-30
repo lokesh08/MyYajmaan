@@ -8,6 +8,7 @@ import {
   rejectOutsideReview,
 } from "../../services/adminApi";
 import { showError, showSuccess } from "../../utils/toaster";
+import Pagination from "../../components/common/Pagination";
 
 const PAGE_SIZE = 10;
 const TABS = [
@@ -111,7 +112,6 @@ export default function AdminOutsideReviewsPage() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
   const reward = data.settings?.reward_amount ?? 51;
 
   return (
@@ -254,32 +254,7 @@ export default function AdminOutsideReviewsPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          {data.total} {status} review(s)
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={data.total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="review(s)" />
 
       <ConfirmDialog
         open={Boolean(confirm)}

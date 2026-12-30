@@ -9,6 +9,8 @@ import LockedNotice from "../../components/pandit/LockedNotice";
 import BookingResponseActions from "../../components/pandit/BookingResponseActions";
 import { t as tt } from "../../i18n";
 import { NotebookPen, TriangleAlert } from "lucide-react";
+import Pagination from "../../components/common/Pagination";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
 
 const TABS = [
   { key: "upcoming", label: "Upcoming" },
@@ -52,6 +54,8 @@ export default function PanditBookingsPage() {
     return TABS.some((t) => t.key === requested) ? requested : "upcoming";
   });
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort, resetSort } = useTableSort(undefined, () => setPage(1));
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ upcoming: 0, completed: 0, cancelled: 0 });
@@ -69,14 +73,18 @@ export default function PanditBookingsPage() {
     setRefreshKey((k) => k + 1);
   });
 
-  useEffect(() => setPage(1), [tab]);
+  // The Declined tab has different columns: a new tab starts with the default order.
+  useEffect(() => {
+    setPage(1);
+    resetSort();
+  }, [tab, resetSort]);
 
   useEffect(() => {
     if (stage !== "approved") return;
     if (!silentRef.current) setLoading(true);
     const request = tab === "declined"
-      ? listMyDeclinedHistory({ page, pageSize: PAGE_SIZE })
-      : listMyBookings({ tab, page, pageSize: PAGE_SIZE });
+      ? listMyDeclinedHistory({ page, pageSize: PAGE_SIZE, sort })
+      : listMyBookings({ tab, page, pageSize: PAGE_SIZE, sort });
     request
       .then((data) => {
         setItems(data?.items || []);
@@ -89,7 +97,7 @@ export default function PanditBookingsPage() {
         setLoading(false);
         silentRef.current = false;
       });
-  }, [stage, tab, page, refreshKey]);
+  }, [stage, tab, page, refreshKey, sort]);
 
   useEffect(() => {
     if (stage !== "approved") return;
@@ -113,7 +121,6 @@ export default function PanditBookingsPage() {
     return <LockedNotice stage={stage} rejectionReason={rejectionReason} />;
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   async function handleComplete(booking) {
     setActionLoading(true);
@@ -168,7 +175,7 @@ export default function PanditBookingsPage() {
               <tr>
                 <th className="px-4 py-3">{tt("Puja")}</th>
                 <th className="px-4 py-3">{tt("Original Date")}</th>
-                <th className="px-4 py-3">{tt("Declined On")}</th>
+                <SortableTh label={tt("Declined On")} sortKey="declined_on" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3">{tt("Your Reason")}</th>
               </tr>
             </thead>
@@ -193,11 +200,11 @@ export default function PanditBookingsPage() {
           <table className="w-full min-w-[700px] text-left text-sm">
             <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">{tt("Customer")}</th>
-                <th className="px-4 py-3">{tt("Date")}</th>
-                <th className="px-4 py-3">{tt("Timeslot")}</th>
-                <th className="px-4 py-3">{tt("Amount")}</th>
-                <th className="px-4 py-3">{tt("Status")}</th>
+                <SortableTh label={tt("Customer")} sortKey="customer" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Date")} sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Timeslot")} sortKey="timeslot" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Amount")} sortKey="amount" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Status")} sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3 text-right">{tt("Actions")}</th>
               </tr>
             </thead>
@@ -254,34 +261,7 @@ export default function PanditBookingsPage() {
         </div>
       )}
 
-      {total > PAGE_SIZE && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-          <span>
-            {tt("Showing {from}-{to} of {total}", { from: items.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1, to: Math.min(page * PAGE_SIZE, total), total })}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {tt("Previous")}
-            </button>
-            <span className="px-2 py-1.5">
-              {tt("Page {page} of {totalPages}", { page, totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {tt("Next")}
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} hideWhenSinglePage />
     </div>
   );
 }

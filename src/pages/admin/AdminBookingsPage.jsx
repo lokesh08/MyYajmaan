@@ -12,6 +12,10 @@ import {
 } from "../../services/adminApi";
 import { showError, showSuccess } from "../../utils/toaster";
 import { MapPin } from "lucide-react";
+import Pagination from "../../components/common/Pagination";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
+
+const PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
   { key: "all", label: "All" },
@@ -390,6 +394,10 @@ export default function AdminBookingsPage() {
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort, resetSort } = useTableSort(undefined, () => setPage(1));
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
   const [reassignBooking, setReassignBooking] = useState(null);
@@ -402,29 +410,42 @@ export default function AdminBookingsPage() {
     setRefreshKey((key) => key + 1);
   });
 
+  // A different tab or search starts again at page 1 with the default order.
+  const changeStatus = (key) => {
+    setStatus(key);
+    setPage(1);
+    resetSort();
+  };
+  useEffect(() => setPage(1), [search]);
+
   useEffect(() => {
     if (!silentRef.current) setLoading(true);
     const request = status === "declined_history"
-      ? listDeclinedBookingHistory({})
-      : listAdminBookings({ status, search: search.trim() });
+      ? listDeclinedBookingHistory({ page, pageSize: PAGE_SIZE, sort })
+      : listAdminBookings({ status, search: search.trim(), page, pageSize: PAGE_SIZE, sort });
     request
-      .then((data) => setItems(data?.items || []))
+      .then((data) => {
+        setItems(data?.items || []);
+        setTotal(Number(data?.total) || 0);
+      })
       .catch(() => {
         if (silentRef.current) return;
         setItems([]);
+        setTotal(0);
         showError("Could not load bookings.");
       })
       .finally(() => {
         setLoading(false);
         silentRef.current = false;
       });
-  }, [status, search, refreshKey]);
+  }, [status, search, refreshKey, page, sort]);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-serif text-2xl font-semibold text-maroon">Booking Operations</h1><p className="mt-1 text-sm text-slate-500">Monitor customer requests, Pandit Ji responses, and reassignment work.</p></div><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search customer, Pandit Ji, or puja" className="w-full rounded-full border border-amber-200 px-4 py-2 text-sm outline-none focus:border-maroon sm:w-72" /></div>
-      <div className="flex flex-wrap gap-2 rounded-full border border-amber-100 bg-white p-1">{STATUS_OPTIONS.map((option) => <button key={option.key} type="button" onClick={() => setStatus(option.key)} className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${status === option.key ? "bg-maroon text-white" : "text-slate-600 hover:bg-amber-50"}`}>{option.label}</button>)}</div>
-      {loading ? <p className="py-12 text-center text-sm text-slate-400">Loading bookings...</p> : items.length === 0 ? <div className="rounded-2xl border border-amber-100 bg-white p-10 text-center text-sm text-slate-400">{status === "declined_history" ? "No booking has ever been declined." : "No bookings match these filters."}</div> : status === "declined_history" ? <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm"><table className="w-full min-w-[920px] text-left text-sm"><thead className="bg-amber-50/60 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Customer & Puja</th><th className="px-4 py-3">Declined By</th><th className="px-4 py-3">Reassigned To</th><th className="px-4 py-3">Declined On</th><th className="px-4 py-3">Reason</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y divide-amber-50">{items.map((entry) => <tr key={entry.booking?.id + entry.declined_at}><td className="px-4 py-3"><p className="font-semibold text-slate-800">{entry.booking?.customer?.full_name || "Customer"}</p><p className="text-xs text-slate-500">{entry.booking?.puja_title}</p></td><td className="px-4 py-3 text-rose-700">{entry.declined_by?.display_name || entry.declined_by?.name || "Unknown"}</td><td className="px-4 py-3">{entry.reassigned_to ? <span className="text-emerald-700">{entry.reassigned_to.display_name || entry.reassigned_to.name}</span> : <span className="text-slate-400">Not yet reassigned</span>}</td><td className="px-4 py-3 text-xs text-slate-500">{entry.declined_at ? new Date(entry.declined_at).toLocaleDateString() : "—"}</td><td className="max-w-xs px-4 py-3 text-xs italic text-slate-500">"{entry.decline_reason || "No reason given"}"</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => setSelectedId(entry.booking?.id)} className="interactive-button rounded-full border border-amber-200 px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">View</button></td></tr>)}</tbody></table></div> : <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm"><table className="w-full min-w-[920px] text-left text-sm"><thead className="bg-amber-50/60 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Puja & Schedule</th><th className="px-4 py-3">Assigned Pandit Ji</th><th className="px-4 py-3">Customer Paid</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y divide-amber-50">{items.map((booking) => <tr key={booking.id}><td className="px-4 py-3"><p className="font-semibold text-slate-800">{booking.customer?.full_name || "Customer"}</p><p className="text-xs text-slate-500">{booking.customer?.phone || booking.customer?.email || ""}</p></td><td className="px-4 py-3"><p className="font-medium">{booking.puja_title}</p><p className="text-xs text-slate-500">{booking.booking_date || booking.date} {booking.muhurat_time_slot || booking.timeslot}</p></td><td className="px-4 py-3">{booking.pandit?.display_name || booking.pandit?.name || "Unassigned"}</td><td className="px-4 py-3">Rs. {Number(booking.amount || 0).toFixed(2)}</td><td className="px-4 py-3"><StatusPill status={booking.status} /></td><td className="px-4 py-3 text-right"><button type="button" onClick={() => setSelectedId(booking.id)} className="interactive-button rounded-full border border-amber-200 px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">View</button>{booking.status === "declined" && <button type="button" onClick={() => setReassignBooking(booking)} className="interactive-button ml-2 rounded-full bg-maroon px-3 py-1.5 text-xs font-semibold text-white">Assign</button>}</td></tr>)}</tbody></table></div>}
+      <div className="flex flex-wrap gap-2 rounded-full border border-amber-100 bg-white p-1">{STATUS_OPTIONS.map((option) => <button key={option.key} type="button" onClick={() => changeStatus(option.key)} className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${status === option.key ? "bg-maroon text-white" : "text-slate-600 hover:bg-amber-50"}`}>{option.label}</button>)}</div>
+      {loading ? <p className="py-12 text-center text-sm text-slate-400">Loading bookings...</p> : items.length === 0 ? <div className="rounded-2xl border border-amber-100 bg-white p-10 text-center text-sm text-slate-400">{status === "declined_history" ? "No booking has ever been declined." : "No bookings match these filters."}</div> : status === "declined_history" ? <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm"><table className="w-full min-w-[920px] text-left text-sm"><thead className="bg-amber-50/60 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Customer & Puja</th><th className="px-4 py-3">Declined By</th><th className="px-4 py-3">Reassigned To</th><SortableTh label="Declined On" sortKey="declined_on" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" /><th className="px-4 py-3">Reason</th><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y divide-amber-50">{items.map((entry) => <tr key={entry.booking?.id + entry.declined_at}><td className="px-4 py-3"><p className="font-semibold text-slate-800">{entry.booking?.customer?.full_name || "Customer"}</p><p className="text-xs text-slate-500">{entry.booking?.puja_title}</p></td><td className="px-4 py-3 text-rose-700">{entry.declined_by?.display_name || entry.declined_by?.name || "Unknown"}</td><td className="px-4 py-3">{entry.reassigned_to ? <span className="text-emerald-700">{entry.reassigned_to.display_name || entry.reassigned_to.name}</span> : <span className="text-slate-400">Not yet reassigned</span>}</td><td className="px-4 py-3 text-xs text-slate-500">{entry.declined_at ? new Date(entry.declined_at).toLocaleDateString() : "—"}</td><td className="max-w-xs px-4 py-3 text-xs italic text-slate-500">"{entry.decline_reason || "No reason given"}"</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => setSelectedId(entry.booking?.id)} className="interactive-button rounded-full border border-amber-200 px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">View</button></td></tr>)}</tbody></table></div> : <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm"><table className="w-full min-w-[920px] text-left text-sm"><thead className="bg-amber-50/60 text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Customer</th><SortableTh label="Puja & Schedule" sortKey="schedule" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" /><th className="px-4 py-3">Assigned Pandit Ji</th><SortableTh label="Customer Paid" sortKey="paid" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" /><SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3" /><th className="px-4 py-3 text-right">Action</th></tr></thead><tbody className="divide-y divide-amber-50">{items.map((booking) => <tr key={booking.id}><td className="px-4 py-3"><p className="font-semibold text-slate-800">{booking.customer?.full_name || "Customer"}</p><p className="text-xs text-slate-500">{booking.customer?.phone || booking.customer?.email || ""}</p></td><td className="px-4 py-3"><p className="font-medium">{booking.puja_title}</p><p className="text-xs text-slate-500">{booking.booking_date || booking.date} {booking.muhurat_time_slot || booking.timeslot}</p></td><td className="px-4 py-3">{booking.pandit?.display_name || booking.pandit?.name || "Unassigned"}</td><td className="px-4 py-3">Rs. {Number(booking.amount || 0).toFixed(2)}</td><td className="px-4 py-3"><StatusPill status={booking.status} /></td><td className="px-4 py-3 text-right"><button type="button" onClick={() => setSelectedId(booking.id)} className="interactive-button rounded-full border border-amber-200 px-3 py-1.5 text-xs font-semibold text-maroon hover:bg-amber-50">View</button>{booking.status === "declined" && <button type="button" onClick={() => setReassignBooking(booking)} className="interactive-button ml-2 rounded-full bg-maroon px-3 py-1.5 text-xs font-semibold text-white">Assign</button>}</td></tr>)}</tbody></table></div>}
+      {!loading && (items.length > 0 || page > 1) ? <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="bookings" /> : null}
       <BookingDetailModal bookingId={selectedId} open={Boolean(selectedId)} onClose={() => setSelectedId(null)} onReassign={setReassignBooking} />
       <ReassignModal booking={reassignBooking} open={Boolean(reassignBooking)} onClose={() => setReassignBooking(null)} onSaved={() => setRefreshKey((key) => key + 1)} />
     </div>

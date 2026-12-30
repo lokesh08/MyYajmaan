@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { getPanditFeedbackSummary, listPanditFeedback } from "../../services/adminApi";
+import Pagination from "../../components/common/Pagination";
 
 const PAGE_SIZE = 10;
 const RATING_OPTIONS = [
@@ -73,7 +74,6 @@ export default function AdminPanditFeedbackPage() {
     getPanditFeedbackSummary().then(setSummary).catch(() => setSummary(null));
   }, []);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="space-y-4">
@@ -150,34 +150,7 @@ export default function AdminPanditFeedbackPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-        <span>
-          Showing {items.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} feedback item(s)
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="feedback item(s)" />
     </div>
   );
 }

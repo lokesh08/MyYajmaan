@@ -7,6 +7,8 @@ import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import Modal from "../../components/Modal";
 import LockedNotice from "../../components/pandit/LockedNotice";
 import { t } from "../../i18n";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
+import { sortRows } from "../../utils/tableSort";
 
 function AddPujaModal({ open, onClose, onAdded, existingPujaIds }) {
   const [catalog, setCatalog] = useState([]);
@@ -121,6 +123,8 @@ function AddPujaModal({ open, onClose, onAdded, existingPujaIds }) {
 }
 
 export default function PanditMyPujasPage() {
+  // Click a column header to sort (rows already loaded, so in the browser).
+  const { sort, onSort } = useTableSort();
   const { stage, rejectionReason } = usePanditPortal();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -186,6 +190,12 @@ export default function PanditMyPujasPage() {
     }
   }
 
+  const sortedItems = sortRows(items, sort, {
+    puja: (b) => b.puja?.title,
+    duration: (b) => b.puja?.duration_minutes,
+    fee: (b) => b.price_override,
+    status: (b) => b.active,
+  });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -210,15 +220,15 @@ export default function PanditMyPujasPage() {
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">{t("Puja")}</th>
-                <th className="px-4 py-3">{t("Duration")}</th>
-                <th className="px-4 py-3">{t("Fee")}</th>
-                <th className="px-4 py-3">{t("Status")}</th>
+                <SortableTh label={t("Puja")} sortKey="puja" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={t("Duration")} sortKey="duration" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={t("Fee")} sortKey="fee" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={t("Status")} sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3 text-right">{t("Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-amber-50">
-              {items.map((row) => (
+              {sortedItems.map((row) => (
                 <tr key={row.id}>
                   <td className="px-4 py-3 font-medium text-slate-700">{row.puja?.title || t("Puja")}</td>
                   <td className="px-4 py-3 text-slate-500">{row.puja?.duration_minutes ? `${row.puja.duration_minutes} min` : "—"}</td>

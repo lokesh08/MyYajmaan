@@ -7,6 +7,8 @@ import { getMyBookingTabCounts, getMyWallet, listMyBookings, listMyDeclinedHisto
 import LockedNotice from "../../components/pandit/LockedNotice";
 import BookingResponseActions from "../../components/pandit/BookingResponseActions";
 import { t } from "../../i18n";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
+import { sortRows } from "../../utils/tableSort";
 
 function StatCard({ label, value, accent = "text-maroon", to }) {
   const content = (
@@ -32,6 +34,8 @@ function StatCard({ label, value, accent = "text-maroon", to }) {
 }
 
 export default function PanditDashboardPage() {
+  // Click a column header to sort (rows already loaded, so in the browser).
+  const { sort, onSort } = useTableSort();
   const { stage, rejectionReason, displayName } = usePanditPortal();
   const [counts, setCounts] = useState({ upcoming: 0, completed: 0, cancelled: 0 });
   const [declinedCount, setDeclinedCount] = useState(0);
@@ -77,6 +81,13 @@ export default function PanditDashboardPage() {
     return <LockedNotice stage={stage} rejectionReason={rejectionReason} />;
   }
 
+  const sortedUpcoming = sortRows(upcoming, sort, {
+    customer: (b) => b.customer_name,
+    date: (b) => b.booking_date || b.date,
+    timeslot: (b) => b.muhurat_time_slot || b.timeslot,
+    amount: (b) => b.amount,
+    status: (b) => b.status,
+  });
   return (
     <div className="space-y-6">
       <div>
@@ -109,16 +120,16 @@ export default function PanditDashboardPage() {
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="pb-2">{t("Customer")}</th>
-                  <th className="pb-2">{t("Date")}</th>
-                  <th className="pb-2">{t("Timeslot")}</th>
-                  <th className="pb-2">{t("Amount")}</th>
-                  <th className="pb-2">{t("Status")}</th>
+                  <SortableTh label={t("Customer")} sortKey="customer" sort={sort} onSort={onSort} className="pb-2" />
+                  <SortableTh label={t("Date")} sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="pb-2" />
+                  <SortableTh label={t("Timeslot")} sortKey="timeslot" sort={sort} onSort={onSort} className="pb-2" />
+                  <SortableTh label={t("Amount")} sortKey="amount" firstDir="desc" sort={sort} onSort={onSort} className="pb-2" />
+                  <SortableTh label={t("Status")} sortKey="status" sort={sort} onSort={onSort} className="pb-2" />
                   <th className="pb-2 text-right">{t("Action")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-amber-50">
-                {upcoming.map((booking) => (
+                {sortedUpcoming.map((booking) => (
                   <tr key={booking.id}>
                     <td className="py-2">{booking.customer_name || t("Customer")}</td>
                     <td className="py-2">{booking.booking_date || booking.date || "—"}</td>

@@ -8,6 +8,8 @@ import { showError, showSuccess } from "../../utils/toaster";
 import Modal from "../../components/Modal";
 import ThemeDialog from "../../components/ThemeDialog";
 import { t } from "../../i18n";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
+import { sortRows } from "../../utils/tableSort";
 
 function AddMoneyModal({ open, onClose, onDone }) {
   const { profile } = useAuth();
@@ -116,6 +118,8 @@ function AddMoneyModal({ open, onClose, onDone }) {
 }
 
 export default function ClientWalletPage() {
+  // Click a column header to sort (rows already loaded, so in the browser).
+  const { sort, onSort } = useTableSort();
   const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(true);
   const [addMoneyOpen, setAddMoneyOpen] = useState(false);
@@ -141,6 +145,13 @@ export default function ClientWalletPage() {
     return <p className="py-10 text-center text-sm text-slate-400">{t("Loading your wallet...")}</p>;
   }
 
+  const sortedTransactions = sortRows(wallet?.transactions, sort, {
+    date: (b) => b.created_at,
+    reason: (b) => b.reason,
+    type: (b) => b.type,
+    amount: (b) => b.amount,
+    balance_after: (b) => b.balance_after,
+  });
   return (
     <div className="space-y-4">
       <h1 className="font-serif text-2xl font-semibold text-maroon">{t("My Wallet")}</h1>
@@ -165,11 +176,11 @@ export default function ClientWalletPage() {
         <table className="w-full min-w-[600px] text-left text-sm">
           <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">{t("Date")}</th>
-              <th className="px-4 py-3">{t("Reason")}</th>
-              <th className="px-4 py-3">{t("Type")}</th>
-              <th className="px-4 py-3 text-right">{t("Amount")}</th>
-              <th className="px-4 py-3 text-right">{t("Balance After")}</th>
+              <SortableTh label={t("Date")} sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+              <SortableTh label={t("Reason")} sortKey="reason" sort={sort} onSort={onSort} className="px-4 py-3" />
+              <SortableTh label={t("Type")} sortKey="type" sort={sort} onSort={onSort} className="px-4 py-3" />
+              <SortableTh label={t("Amount")} sortKey="amount" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
+              <SortableTh label={t("Balance After")} sortKey="balance_after" firstDir="desc" align="right" sort={sort} onSort={onSort} className="px-4 py-3 text-right" />
             </tr>
           </thead>
           <tbody className="divide-y divide-amber-50">
@@ -180,7 +191,7 @@ export default function ClientWalletPage() {
                 </td>
               </tr>
             ) : (
-              wallet.transactions.map((txn) => (
+              sortedTransactions.map((txn) => (
                 <tr key={txn.id}>
                   <td className="px-4 py-3 text-slate-500">{new Date(txn.created_at).toLocaleDateString()}</td>
                   <td className="px-4 py-3 capitalize text-slate-700">{t((txn.reason || "").replace(/_/g, " "))}</td>

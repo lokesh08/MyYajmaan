@@ -1,4 +1,5 @@
 import { del, get, patch, post, postForm, put } from "../api";
+import { sortQuery } from "../utils/tableSort";
 
 export function adminLogin(email, password) {
   return post("/admin/auth/login", { email, password });
@@ -40,9 +41,9 @@ export function getTopPujas(limit = 5) {
   return get("/admin/dashboard/top-pujas", { params: { limit } });
 }
 
-export function listUsers({ status = "all", search = "", page = 1, pageSize = 10 }) {
+export function listUsers({ status = "all", search = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/users", {
-    params: { status, search: search || undefined, page, page_size: pageSize },
+    params: { status, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -69,9 +70,9 @@ export function getUsersExportUrl({ status = "all", search = "" }) {
 
 // --- Pandit Ji management ---
 
-export function listPandits({ status = "pending", search = "", page = 1, pageSize = 10 }) {
+export function listPandits({ status = "pending", search = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/pandits", {
-    params: { status, search: search || undefined, page, page_size: pageSize },
+    params: { status, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -204,9 +205,9 @@ export function updateSocialLinksSettings({ instagram, facebook, whatsapp, xTwit
 
 // --- Puja management ---
 
-export function listAdminPujas({ search = "", listingType = "", page = 1, pageSize = 10 }) {
+export function listAdminPujas({ search = "", listingType = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/pujas", {
-    params: { search: search || undefined, listing_type: listingType || undefined, page, page_size: pageSize },
+    params: { search: search || undefined, listing_type: listingType || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -247,9 +248,9 @@ export function deletePuja(pujaId) {
 
 // --- Booking operations ---
 
-export function listAdminBookings({ status = "all", search = "", page = 1, pageSize = 20 }) {
+export function listAdminBookings({ status = "all", search = "", page = 1, pageSize = 20, sort }) {
   return get("/admin/bookings", {
-    params: { status, search: search || undefined, page, page_size: pageSize },
+    params: { status, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -257,8 +258,8 @@ export function getAdminBooking(bookingId) {
   return get(`/admin/bookings/${bookingId}`);
 }
 
-export function listDeclinedBookingHistory({ page = 1, pageSize = 20 }) {
-  return get("/admin/bookings/declined-history", { params: { page, page_size: pageSize } });
+export function listDeclinedBookingHistory({ page = 1, pageSize = 20, sort }) {
+  return get("/admin/bookings/declined-history", { params: { page, page_size: pageSize, ...sortQuery(sort) } });
 }
 
 export function getDeclineAlerts() {
@@ -278,9 +279,9 @@ export function reassignAdminBooking(bookingId, panditId, note) {
 
 // --- Coupons & Offers management ---
 
-export function listCoupons({ type = "general", search = "", page = 1, pageSize = 10 }) {
+export function listCoupons({ type = "general", search = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/coupons", {
-    params: { type, search: search || undefined, page, page_size: pageSize },
+    params: { type, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -348,8 +349,8 @@ export function deleteMuhurat(muhratId) {
 
 // --- Testimonials (reviews) management ---
 
-export function listReviews({ status = "all", page = 1, pageSize = 10 }) {
-  return get("/admin/reviews", { params: { status, page, page_size: pageSize } });
+export function listReviews({ status = "all", page = 1, pageSize = 10, sort }) {
+  return get("/admin/reviews", { params: { status, page, page_size: pageSize, ...sortQuery(sort) } });
 }
 
 export function getReviewStatusCounts() {
@@ -374,9 +375,9 @@ export function deleteReview(reviewId) {
 
 // --- Support (contact-us requests) ---
 
-export function listSupportRequests({ status = "all", search = "", page = 1, pageSize = 10 }) {
+export function listSupportRequests({ status = "all", search = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/support", {
-    params: { status, search: search || undefined, page, page_size: pageSize },
+    params: { status, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -394,9 +395,9 @@ export function updateSupportRequest(messageId, status, adminNotes) {
 
 // --- Complaints (post-puja disputes) ---
 
-export function listComplaints({ status = "all", search = "", page = 1, pageSize = 10 }) {
+export function listComplaints({ status = "all", search = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/complaints", {
-    params: { status, search: search || undefined, page, page_size: pageSize },
+    params: { status, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 
@@ -471,7 +472,7 @@ export function getWalletSummary() {
   return get("/admin/wallet/summary");
 }
 
-export function listWalletTransactions({ role = "", type = "", reason = "", search = "", dateFrom = "", dateTo = "", page = 1, pageSize = 20 }) {
+export function listWalletTransactions({ role = "", type = "", reason = "", search = "", dateFrom = "", dateTo = "", page = 1, pageSize = 20, sort }) {
   return get("/admin/wallet/transactions", {
     params: {
       role: role || undefined,
@@ -482,6 +483,7 @@ export function listWalletTransactions({ role = "", type = "", reason = "", sear
       date_to: dateTo || undefined,
       page,
       page_size: pageSize,
+      ...sortQuery(sort),
     },
   });
 }
@@ -490,7 +492,7 @@ export function listWalletTransactionReasons() {
   return get("/admin/wallet/transactions/reasons");
 }
 
-export function listBookingPayments({ status = "", search = "", dateFrom = "", dateTo = "", page = 1, pageSize = 20 }) {
+export function listBookingPayments({ status = "", search = "", dateFrom = "", dateTo = "", page = 1, pageSize = 20, sort }) {
   return get("/admin/wallet/bookings", {
     params: {
       status: status || undefined,
@@ -499,6 +501,7 @@ export function listBookingPayments({ status = "", search = "", dateFrom = "", d
       date_to: dateTo || undefined,
       page,
       page_size: pageSize,
+      ...sortQuery(sort),
     },
   });
 }
@@ -567,9 +570,9 @@ export function getReportsExportUrl({ dateRange = "last_30_days", pujaId = "", c
 
 // --- Package Puja bookings ---
 
-export function listPackageBookings({ status = "all", search = "", page = 1, pageSize = 10 }) {
+export function listPackageBookings({ status = "all", search = "", page = 1, pageSize = 10, sort }) {
   return get("/admin/package-bookings", {
-    params: { status, search: search || undefined, page, page_size: pageSize },
+    params: { status, search: search || undefined, page, page_size: pageSize, ...sortQuery(sort) },
   });
 }
 

@@ -1,4 +1,5 @@
 import { del, get, patch, post, put } from "../api";
+import { sortQuery } from "../utils/tableSort";
 
 // Multipart requests: leave Content-Type unset so the browser sets
 // the correct boundary itself (same pattern as adminApi.js).
@@ -100,16 +101,16 @@ export function listPublicPujas(limit = 100) {
 
 // --- Manage Bookings ---
 
-export function listMyBookings({ tab = "upcoming", page = 1, pageSize = 10 }) {
-  return get("/pandit/me/bookings", { params: { tab, page, page_size: pageSize } });
+export function listMyBookings({ tab = "upcoming", page = 1, pageSize = 10, sort }) {
+  return get("/pandit/me/bookings", { params: { tab, page, page_size: pageSize, ...sortQuery(sort) } });
 }
 
 export function getMyBookingTabCounts() {
   return get("/pandit/me/bookings/counts");
 }
 
-export function listMyDeclinedHistory({ page = 1, pageSize = 20 }) {
-  return get("/pandit/me/bookings/declined-history", { params: { page, page_size: pageSize } });
+export function listMyDeclinedHistory({ page = 1, pageSize = 20, sort }) {
+  return get("/pandit/me/bookings/declined-history", { params: { page, page_size: pageSize, ...sortQuery(sort) } });
 }
 
 export function respondToBooking(bookingId, action, reason) {

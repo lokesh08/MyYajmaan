@@ -16,8 +16,19 @@ from db import (
     webp_variant,
 )
 from permissions import require_admin_roles
+from sorting import apply_sort
 
 router = APIRouter(prefix="/admin/pujas", tags=["admin-pujas"])
+
+# Column sorting (see sorting.py): table header key -> column.
+PUJA_SORTS = {
+    "title": "title",
+    "category": "category",
+    "price": "base_price",
+    "listing": "listing_type",
+    "status": "is_active",
+    "created_at": "created_at",
+}
 
 LISTING_TYPES = ("normal", "trending", "featured")
 PUJA_TYPES = ("normal", "package")
@@ -95,6 +106,8 @@ async def list_pujas_admin(
     listing_type: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     if listing_type and listing_type not in LISTING_TYPES:
@@ -111,7 +124,7 @@ async def list_pujas_admin(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, PUJA_SORTS, default=("created_at", True)).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0

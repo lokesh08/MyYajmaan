@@ -10,8 +10,26 @@ from db import service_supabase
 from notifications import notify_user
 from permissions import require_admin_roles
 from wallet import credit_wallet, debit_wallet
+from sorting import apply_sort
 
 router = APIRouter(prefix="/admin/wallet", tags=["admin-wallet"])
+
+# Column sorting (see sorting.py): table header key -> column.
+PAYMENT_SORTS = {
+    "date": "created_at",
+    "amount": "amount",
+    "payment_ref": "payment_ref",
+    "status": "status",
+}
+
+# Column sorting (see sorting.py): table header key -> column.
+TRANSACTION_SORTS = {
+    "date": "created_at",
+    "reason": "reason",
+    "type": "type",
+    "amount": "amount",
+    "balance_after": "balance_after",
+}
 
 WITHDRAWAL_STATUS_VALUES = ("pending", "approved", "rejected", "paid")
 
@@ -110,6 +128,8 @@ async def list_wallet_transactions(
     date_to: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     client = _client()
@@ -126,7 +146,7 @@ async def list_wallet_transactions(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, TRANSACTION_SORTS, default=("created_at", True)).range(start, end).execute()
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0
     _attach_user_info(client, rows)
@@ -166,6 +186,8 @@ async def list_booking_payments(
     date_to: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     client = _client()
@@ -184,7 +206,7 @@ async def list_booking_payments(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("created_at", desc=True).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, PAYMENT_SORTS, default=("created_at", True)).range(start, end).execute()
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0
 

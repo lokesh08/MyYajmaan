@@ -18,6 +18,8 @@ import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import Modal from "../../components/Modal";
 import BookingDetailModal from "../../components/client/BookingDetailModal";
 import { t as tt } from "../../i18n";
+import Pagination from "../../components/common/Pagination";
+import SortableTh, { useTableSort } from "../../components/common/SortableTh";
 import FestivalDateWarning from "../../components/FestivalDateWarning";
 import useFestivalDates from "../../hooks/useFestivalDates";
 import { checkFestivalDate, localToday } from "../../utils/festivalDates";
@@ -337,6 +339,8 @@ export default function ClientBookingsPage() {
     return TABS.some((t) => t.key === requested) ? requested : "upcoming";
   });
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ upcoming: 0, completed: 0, cancelled: 0 });
@@ -364,7 +368,7 @@ export default function ClientBookingsPage() {
     // A live-notification reload keeps the current list on screen
     // instead of flashing the loading state.
     if (!silentRef.current) setLoading(true);
-    listMyClientBookings({ tab, page, pageSize: PAGE_SIZE })
+    listMyClientBookings({ tab, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setItems(data?.items || []);
         setTotal(data?.total || 0);
@@ -376,7 +380,7 @@ export default function ClientBookingsPage() {
         setLoading(false);
         silentRef.current = false;
       });
-  }, [tab, page, refreshKey]);
+  }, [tab, page, refreshKey, sort]);
 
   useEffect(() => {
     if (tab !== "package") return;
@@ -411,7 +415,6 @@ export default function ClientBookingsPage() {
     getMyBookingCounts().then(setCounts).catch(() => {});
   }, [refreshKey]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function refresh() {
     setRefreshKey((k) => k + 1);
@@ -537,10 +540,10 @@ export default function ClientBookingsPage() {
             <thead className="bg-amber-50/60 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">{tt("Pandit Ji")}</th>
-                <th className="px-4 py-3">{tt("Date")}</th>
-                <th className="px-4 py-3">{tt("Timeslot")}</th>
-                <th className="px-4 py-3">{tt("Amount")}</th>
-                <th className="px-4 py-3">{tt("Status")}</th>
+                <SortableTh label={tt("Date")} sortKey="date" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Timeslot")} sortKey="timeslot" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Amount")} sortKey="amount" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3" />
+                <SortableTh label={tt("Status")} sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3" />
                 <th className="px-4 py-3 text-right">{tt("Actions")}</th>
               </tr>
             </thead>
@@ -634,34 +637,7 @@ export default function ClientBookingsPage() {
         </div>
       )}
 
-      {total > PAGE_SIZE && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-          <span>
-            {tt("Showing {from}-{to} of {total}", { from: items.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1, to: Math.min(page * PAGE_SIZE, total), total })}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {tt("Previous")}
-            </button>
-            <span className="px-2 py-1.5">
-              {tt("Page {page} of {totalPages}", { page, totalPages })}
-            </span>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-              className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {tt("Next")}
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} hideWhenSinglePage />
 
       <RescheduleModal
         booking={rescheduleTarget}

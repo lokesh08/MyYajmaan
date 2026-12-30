@@ -1,20 +1,21 @@
+import SortableTh from "../common/SortableTh";
 const STATUS_STYLES = {
   active: "bg-emerald-100 text-emerald-700",
   inactive: "bg-slate-100 text-slate-600",
   blocked: "bg-rose-100 text-rose-700",
 };
 
-export default function UsersTable({ users = [], onView, onEdit }) {
+export default function UsersTable({ users = [], onView, onEdit, sort, onSort }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-amber-100 text-xs uppercase text-slate-400">
           <tr>
-            <th className="px-4 py-3 font-medium">User</th>
-            <th className="px-4 py-3 font-medium">Phone</th>
-            <th className="px-4 py-3 font-medium">Email</th>
-            <th className="px-4 py-3 font-medium">Joined On</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="User" sortKey="name" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Phone" sortKey="phone" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Email" sortKey="email" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Joined On" sortKey="joined_on" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

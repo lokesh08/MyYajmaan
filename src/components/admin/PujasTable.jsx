@@ -1,3 +1,4 @@
+import SortableTh from "../common/SortableTh";
 import { showError } from "../../utils/toaster";
 import { setPujaStatus } from "../../services/adminApi";
 
@@ -7,7 +8,7 @@ const LISTING_STYLES = {
   featured: "bg-emerald-100 text-emerald-700",
 };
 
-export default function PujasTable({ pujas = [], onView, onEdit, onDelete, onStatusChanged }) {
+export default function PujasTable({ pujas = [], onView, onEdit, onDelete, onStatusChanged, sort, onSort }) {
   async function handleToggle(puja) {
     const nextActive = !puja.is_active;
     try {
@@ -23,11 +24,11 @@ export default function PujasTable({ pujas = [], onView, onEdit, onDelete, onSta
       <table className="w-full text-left text-sm">
         <thead className="border-b border-amber-100 text-xs uppercase text-slate-400">
           <tr>
-            <th className="px-4 py-3 font-medium">Puja</th>
-            <th className="px-4 py-3 font-medium">Category</th>
-            <th className="px-4 py-3 font-medium">Price</th>
-            <th className="px-4 py-3 font-medium">Listing</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="Puja" sortKey="title" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Category" sortKey="category" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Price" sortKey="price" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Listing" sortKey="listing" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

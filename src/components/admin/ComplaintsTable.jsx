@@ -1,3 +1,4 @@
+import SortableTh from "../common/SortableTh";
 const STATUS_STYLES = {
   open: "bg-amber-100 text-amber-700",
   in_progress: "bg-sky-100 text-sky-700",
@@ -10,17 +11,17 @@ const STATUS_LABELS = {
   resolved: "Completed",
 };
 
-export default function ComplaintsTable({ complaints = [], onView }) {
+export default function ComplaintsTable({ complaints = [], onView, sort, onSort }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-amber-100 bg-white shadow-sm">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-amber-100 text-xs uppercase text-slate-400">
           <tr>
-            <th className="px-4 py-3 font-medium">Subject</th>
+            <SortableTh label="Subject" sortKey="subject" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium">Yajmaan</th>
             <th className="px-4 py-3 font-medium">Booking</th>
-            <th className="px-4 py-3 font-medium">Raised</th>
-            <th className="px-4 py-3 font-medium">Status</th>
+            <SortableTh label="Raised" sortKey="raised" firstDir="desc" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
+            <SortableTh label="Status" sortKey="status" sort={sort} onSort={onSort} className="px-4 py-3 font-medium" />
             <th className="px-4 py-3 font-medium text-right">Actions</th>
           </tr>
         </thead>

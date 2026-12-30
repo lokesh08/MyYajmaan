@@ -4,6 +4,8 @@ import { getUserStatusCounts, getUsersExportUrl, listUsers } from "../../service
 import UsersTable from "../../components/admin/UsersTable";
 import UserViewModal from "../../components/admin/UserViewModal";
 import UserEditModal from "../../components/admin/UserEditModal";
+import Pagination from "../../components/common/Pagination";
+import { useTableSort } from "../../components/common/SortableTh";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -19,6 +21,8 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
+  // Column sort (server-side, so it covers every page); a new sort starts at page 1.
+  const { sort, onSort } = useTableSort(undefined, () => setPage(1));
   const [users, setUsers] = useState([]);
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState({ all: 0, active: 0, inactive: 0, blocked: 0 });
@@ -38,7 +42,7 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     setLoading(true);
-    listUsers({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE })
+    listUsers({ status: tab, search: debouncedSearch, page, pageSize: PAGE_SIZE, sort })
       .then((data) => {
         setUsers(data?.items || []);
         setTotal(data?.total || 0);
@@ -48,13 +52,12 @@ export default function AdminUsersPage() {
         setTotal(0);
       })
       .finally(() => setLoading(false));
-  }, [tab, debouncedSearch, page, refreshKey]);
+  }, [tab, debouncedSearch, page, refreshKey, sort]);
 
   useEffect(() => {
     getUserStatusCounts(debouncedSearch).then(setCounts).catch(() => {});
   }, [debouncedSearch, refreshKey]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function handleUpdated() {
     setRefreshKey((key) => key + 1);
@@ -97,37 +100,12 @@ export default function AdminUsersPage() {
       {loading ? (
         <p className="py-10 text-center text-sm text-slate-400">Loading users...</p>
       ) : (
-        <UsersTable users={users} onView={(user) => setViewUserId(user.id)} onEdit={(user) => setEditUser(user)} />
+        <UsersTable
+          sort={sort}
+          onSort={onSort} users={users} onView={(user) => setViewUserId(user.id)} onEdit={(user) => setEditUser(user)} />
       )}
 
-      <div className="flex items-center justify-between text-sm text-slate-500">
-        <span>
-          Showing {users.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(page * PAGE_SIZE, total)} of {total} users
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Previous
-          </button>
-          <span className="px-2 py-1.5">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            className="interactive-button rounded-lg border border-amber-200 px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} onPageChange={setPage} itemLabel="users" />
 
       <UserViewModal userId={viewUserId} open={Boolean(viewUserId)} onClose={() => setViewUserId(null)} />
       <UserEditModal user={editUser} open={Boolean(editUser)} onClose={() => setEditUser(null)} onUpdated={handleUpdated} />

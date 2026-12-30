@@ -12,8 +12,20 @@ from decline_tracking import get_consecutive_declines
 from invoicing import generate_invoice_pdf, get_or_create_invoice
 from notifications import notify_user
 from permissions import require_admin_roles
+from sorting import apply_sort, resolve_sort
 
 router = APIRouter(prefix="/admin/bookings", tags=["admin-bookings"])
+
+# Column sorting (see sorting.py): table header key -> column.
+# Declined history can only sort by when it was declined.
+DECLINED_SORTS = {"declined_on": "created_at"}
+
+BOOKING_SORTS = {
+    "schedule": "booking_date",
+    "paid": "amount",
+    "status": "status",
+    "created_at": "created_at",
+}
 
 
 def _client():
@@ -66,6 +78,8 @@ async def list_bookings(
     search: Optional[str] = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     client = _client()
@@ -73,7 +87,7 @@ async def list_bookings(
     if status != "all":
         query = query.eq("status", status)
     start = (page - 1) * page_size
-    resp = query.order("created_at", desc=True).range(start, start + page_size - 1).execute()
+    resp = apply_sort(query, sort_by, sort_dir, BOOKING_SORTS, default=("created_at", True)).range(start, start + page_size - 1).execute()
     rows = _attach_details(client, getattr(resp, "data", None) or [])
     if search:
         term = search.strip().lower()
@@ -85,6 +99,8 @@ async def list_bookings(
 async def list_declined_history(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_admin_roles()),
 ):
     """
@@ -97,11 +113,12 @@ async def list_declined_history(
     """
     client = _client()
 
+    _, newest_first = resolve_sort(sort_by, sort_dir, DECLINED_SORTS, default=("created_at", True))
     decline_resp = (
         client.table("booking_assignment_events")
         .select("id, booking_id, previous_pandit_id, note, created_at", count="exact")
         .eq("action", "pandit_declined")
-        .order("created_at", desc=True)
+        .order("created_at", desc=newest_first)
         .execute()
     )
     decline_events = getattr(decline_resp, "data", None) or []

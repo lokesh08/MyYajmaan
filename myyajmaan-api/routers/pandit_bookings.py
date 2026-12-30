@@ -13,10 +13,23 @@ from invoicing import generate_invoice_pdf, get_or_create_invoice
 from notifications import notify_user
 from permissions import require_roles
 from wallet import credit_wallet
+from sorting import apply_sort, resolve_sort
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/pandit/me/bookings", tags=["pandit-bookings"])
+
+# Column sorting (see sorting.py): table header key -> column.
+# The declined history can only sort by when it was declined.
+DECLINED_SORTS = {"declined_on": "created_at"}
+
+MY_BOOKING_SORTS = {
+    "customer": "contact_name",
+    "date": "booking_date",
+    "timeslot": "muhurat_time_slot",
+    "amount": "amount",
+    "status": "status",
+}
 
 TAB_STATUSES = {
     "upcoming": ["pending_pandit", "confirmed"],
@@ -70,6 +83,8 @@ async def list_my_bookings(
     tab: str = Query(default="upcoming"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_roles("pandit")),
 ):
     if tab not in TAB_STATUSES:
@@ -87,7 +102,7 @@ async def list_my_bookings(
 
     start = (page - 1) * page_size
     end = start + page_size - 1
-    resp = query.order("booking_date", desc=(tab != "upcoming")).range(start, end).execute()
+    resp = apply_sort(query, sort_by, sort_dir, MY_BOOKING_SORTS, default=("booking_date", tab != "upcoming")).range(start, end).execute()
 
     rows = getattr(resp, "data", None) or []
     total = getattr(resp, "count", None) or 0
@@ -124,6 +139,8 @@ async def get_booking_tab_counts(current_user: dict = Depends(require_roles("pan
 async def list_my_declined_history(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    sort_by: Optional[str] = Query(default=None),
+    sort_dir: Optional[str] = Query(default=None),
     current_user: dict = Depends(require_roles("pandit")),
 ):
     """
@@ -141,7 +158,7 @@ async def list_my_declined_history(
         .select("id, booking_id, note, created_at", count="exact")
         .eq("action", "pandit_declined")
         .eq("previous_pandit_id", pandit["id"])
-        .order("created_at", desc=True)
+        .order("created_at", desc=resolve_sort(sort_by, sort_dir, DECLINED_SORTS, default=("created_at", True))[1])
         .execute()
     )
     decline_events = getattr(decline_resp, "data", None) or []
