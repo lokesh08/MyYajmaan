@@ -5,7 +5,7 @@ import { t } from "../i18n";
 const benefits = [
   {
     title: "Verified Pandits",
-    description: "Every Pandit Ji is Aadhaar-verified and approved by our team before they can accept a booking.",
+    description: "Every Pandit Ji is reviewed and approved by our team before they can accept a booking.",
     icon: (
       <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className="h-8 w-8">
         <path d="M24 6 40 12v11c0 11-7 18-16 19-9-1-16-8-16-19V12L24 6Z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
@@ -15,7 +15,7 @@ const benefits = [
   },
   {
     title: "Book in Minutes",
-    description: "Choose your puja, pick a shubh time, and confirm your booking in just a few simple steps.",
+    description: "Book in 3 simple steps: choose your puja, select your Pandit Ji and pay.",
     icon: (
       <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className="h-8 w-8">
         <rect x="9" y="12" width="30" height="27" rx="4" stroke="currentColor" strokeWidth="2.4" />

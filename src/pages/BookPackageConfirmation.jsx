@@ -1,6 +1,7 @@
 import { useLocation, Link } from 'react-router-dom';
 
 import BookingStepper, { PACKAGE_STEPS } from '../components/BookingStepper';
+import { stepNumber } from '../utils/bookingSteps';
 import BookingFrame from '../components/BookingFrame';
 import SummaryTile from '../components/SummaryTile';
 import { clearBookingDraft } from '../utils/bookingFlowStorage';
@@ -32,7 +33,7 @@ export default function BookPackageConfirmation() {
         { label: t("Date: {value}", { value: booking.date || booking.booking_date }) },
       ]}
     >
-      <BookingStepper currentStep={5} steps={PACKAGE_STEPS} />
+      <BookingStepper currentStep={stepNumber('confirmation', { pujaType: 'package' })} steps={PACKAGE_STEPS} />
       <div className="text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-600 shadow-sm">
           ✓

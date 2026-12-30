@@ -66,19 +66,23 @@ function stepperLabels(name) {
   return [...block.matchAll(/'([^']+)'/g)].map((m) => m[1]);
 }
 
-test("stepper shows Address as step 2 and Date & Time as step 3", () => {
+test("stepper shows three steps: puja (with address and date) -> pandit -> payment", () => {
   const normal = stepperLabels("NORMAL_STEPS");
-  assert.deepEqual(normal, ["Puja", "Address", "Date & Time", "Pandit", "Payment", "Confirmation"]);
-  assert.equal(normal[stepNumber("address", NORMAL_PUJA) - 1], "Address");
-  assert.equal(normal[stepNumber("datetime", NORMAL_PUJA) - 1], "Date & Time");
-  assert.equal(normal[stepNumber("pandit", NORMAL_PUJA) - 1], "Pandit");
+  assert.deepEqual(normal, ["Choose your puja", "Select Pandit", "Payment"]);
+  assert.equal(normal[stepNumber("choosePuja", NORMAL_PUJA) - 1], "Choose your puja");
+  assert.equal(normal[stepNumber("address", NORMAL_PUJA) - 1], "Choose your puja");
+  assert.equal(normal[stepNumber("datetime", NORMAL_PUJA) - 1], "Choose your puja");
+  assert.equal(normal[stepNumber("pandit", NORMAL_PUJA) - 1], "Select Pandit");
   assert.equal(normal[stepNumber("payment", NORMAL_PUJA) - 1], "Payment");
+  // Confirmation: past the last step = every step done.
+  assert.equal(stepNumber("confirmation", NORMAL_PUJA), normal.length + 1);
 
   const pkg = stepperLabels("PACKAGE_STEPS");
-  assert.deepEqual(pkg, ["Puja", "Address", "Date & Time", "Requirements", "Submitted"]);
-  assert.equal(pkg[stepNumber("address", PACKAGE_PUJA) - 1], "Address");
-  assert.equal(pkg[stepNumber("datetime", PACKAGE_PUJA) - 1], "Date & Time");
+  assert.deepEqual(pkg, ["Choose your puja", "Requirements", "Get your quote"]);
+  assert.equal(pkg[stepNumber("address", PACKAGE_PUJA) - 1], "Choose your puja");
+  assert.equal(pkg[stepNumber("datetime", PACKAGE_PUJA) - 1], "Choose your puja");
   assert.equal(pkg[stepNumber("packageDetails", PACKAGE_PUJA) - 1], "Requirements");
+  assert.equal(pkg[stepNumber("confirmation", PACKAGE_PUJA) - 1], "Get your quote");
 });
 
 // ---------------------------------------------------------------------

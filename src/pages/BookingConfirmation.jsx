@@ -1,5 +1,6 @@
 import { useLocation, Link } from 'react-router-dom';
 import BookingStepper from '../components/BookingStepper';
+import { stepNumber } from '../utils/bookingSteps';
 import BookingFrame from '../components/BookingFrame';
 import SummaryTile from '../components/SummaryTile';
 import { clearBookingDraft } from '../utils/bookingFlowStorage';
@@ -32,7 +33,7 @@ export default function BookingConfirmation() {
         { label: t("Amount: ₹{value}", { value: booking.amount }) },
       ]}
     >
-      <BookingStepper currentStep={6} />
+      <BookingStepper currentStep={stepNumber('confirmation')} />
       <div className="text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-600 shadow-sm">
           ✓

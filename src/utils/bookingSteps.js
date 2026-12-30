@@ -53,10 +53,17 @@ export function nextStepLabel(step, puja) {
   return next ? `Next: ${STEP_TITLES[next]}` : "Next";
 }
 
-// 1-based position for BookingStepper ("Puja" is step 1 in both flows).
+// 1-based position for BookingStepper. Customers see only three steps,
+// so several pages share one: choosing the puja, its address and its
+// date & time are all "Choose your puja".
+//   Normal:  Choose your puja -> Select Pandit -> Payment (confirmation = all done)
+//   Package: Choose your puja -> Requirements -> Get your quote
+const NORMAL_STAGE = { choosePuja: 1, address: 1, datetime: 1, pandit: 2, payment: 3, confirmation: 4 };
+const PACKAGE_STAGE = { choosePuja: 1, address: 1, datetime: 1, packageDetails: 2, confirmation: 3 };
+
 export function stepNumber(step, puja) {
-  const index = flowFor(puja).indexOf(step);
-  return index === -1 ? 1 : index + 2;
+  const stages = isPackagePuja(puja) ? PACKAGE_STAGE : NORMAL_STAGE;
+  return stages[step] ?? 1;
 }
 
 // What has to be filled in before each step can be shown.
