@@ -425,7 +425,7 @@ const HI = {
   "Why Book with MyYajmaan?": "MyYajmaan से ही क्यों बुक करें?",
   "From choosing the right puja to welcoming a verified Pandit Ji at your doorstep, we make every step easy and reliable.": "सही पूजा चुनने से लेकर वेरिफ़ाइड पंडित जी के आपके घर आने तक, हम हर कदम आसान और भरोसेमंद बनाते हैं।",
   "Verified Pandits": "वेरिफ़ाइड पंडित जी",
-  "Every Pandit Ji is Aadhaar-verified and approved by our team before they can accept a booking.": "हर पंडित जी बुकिंग लेने से पहले आधार से वेरिफ़ाइड और हमारी टीम से स्वीकृत होते हैं।",
+  "Every Pandit Ji is reviewed and approved by our team before they can accept a booking.": "हर पंडित जी बुकिंग लेने से पहले हमारी टीम द्वारा जाँचे और स्वीकृत किए जाते हैं।",
   "Book in Minutes": "मिनटों में बुकिंग",
   "Choose your puja, pick a shubh time, and confirm your booking in just a few simple steps.": "पूजा चुनें, शुभ समय चुनें और कुछ आसान कदमों में बुकिंग पक्की करें।",
   "Clear, Upfront Pricing": "साफ़, पहले से तय कीमत",
